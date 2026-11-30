@@ -1075,7 +1075,7 @@
         <Height>1.41732in</Height>
         <Style />
       </Body>
-      <Width>2.50131in</Width>
+      <Width>12.00000cm</Width>
       <Page>
         <PageHeader>
           <Height>2.5cm</Height>
@@ -1102,7 +1102,7 @@
               </Paragraphs>
               <rd:DefaultName>Textbox1</rd:DefaultName>
               <Height>0.6cm</Height>
-              <Width>6.35333cm</Width>
+              <Width>12.00000cm</Width>
               <Style>
                 <Border>
                   <Style>None</Style>
