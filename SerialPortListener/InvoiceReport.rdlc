@@ -2560,17 +2560,17 @@
                     <TablixMember>
                       <Group Name="ชนิดหิน">
                         <GroupExpressions>
-                          <GroupExpression>=Fields!stone_desc.Value</GroupExpression>
-                          <GroupExpression>=Fields!ชนิดหิน.Value</GroupExpression>
-                          <GroupExpression>=Fields!โรงโม่.Value</GroupExpression>
+                          <GroupExpression>=Trim(Fields!stone_desc.Value &amp; "")</GroupExpression>
+                          <GroupExpression>=Trim(Fields!ชนิดหิน.Value &amp; "")</GroupExpression>
+                          <GroupExpression>=Trim(Fields!โรงโม่.Value &amp; "")</GroupExpression>
                         </GroupExpressions>
                       </Group>
                       <SortExpressions>
                         <SortExpression>
-                          <Value>=Fields!stone_desc.Value</Value>
+                          <Value>=Trim(Fields!stone_desc.Value &amp; "")</Value>
                         </SortExpression>
                         <SortExpression>
-                          <Value>=Fields!ชนิดหิน.Value</Value>
+                          <Value>=Trim(Fields!ชนิดหิน.Value &amp; "")</Value>
                         </SortExpression>
                       </SortExpressions>
                       <TablixHeader>

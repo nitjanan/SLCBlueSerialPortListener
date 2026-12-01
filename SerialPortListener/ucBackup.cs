@@ -1060,7 +1060,8 @@ namespace SerialPortListener
             cmd.Parameters.AddWithValue("", S(d, "exp_note"));
             cmd.Parameters.AddWithValue("", S(d, "exp_type"));
             cmd.Parameters.AddWithValue("", S(d, "do_doc_no"));
-            cmd.Parameters.AddWithValue("", S(d, "stone_desc"));
+            // หน้าจอชั่งบันทึก stone_desc เป็น '' เสมอ ถ้าเก็บเป็น NULL รายงานจะแยกกลุ่มชนิดหินออกจากกัน
+            cmd.Parameters.AddWithValue("", (d["stone_desc"]?.ToString() ?? "").Trim());
             cmd.Parameters.AddWithValue("", S(d, "weight_id"));
             cmd.ExecuteNonQuery();
 
