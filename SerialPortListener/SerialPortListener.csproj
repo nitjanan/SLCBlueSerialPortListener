@@ -478,6 +478,7 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>usersDataSet.xsd</DependentUpon>
     </Compile>
+    <Compile Include="OwnWeightOnlySetting.cs" />
     <Compile Include="Utils.cs" />
     <Compile Include="Weight.cs" />
     <Compile Include="WeightDeliverySync.cs" />

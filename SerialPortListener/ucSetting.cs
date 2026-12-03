@@ -101,12 +101,22 @@ namespace SerialPortListener
             InitAutoBackupTimer();
             LoadReportTemplateSetting();
             LoadBillHeaderSetting();
+
+            // มองเห็นรายการชั่งเฉพาะ user ของตัวเอง: บันทึกทันทีเมื่อติ๊ก
+            chkOwnWeightOnly.Checked = OwnWeightOnlySetting.IsEnabled;
+            chkOwnWeightOnly.CheckedChanged += chkOwnWeightOnly_CheckedChanged;
+        }
+        private void chkOwnWeightOnly_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!OwnWeightOnlySetting.Save(chkOwnWeightOnly.Checked))
+                MessageBox.Show("บันทึกการตั้งค่าไม่สำเร็จ", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void ucSetting_Load(object sender, EventArgs e)
         {
             //this.base_scaleTableAdapter.Fill(this.baseScaleDataSet.base_scale);
             setDataSouceForDGVScale();
+            chkOwnWeightOnly.Enabled = Globals.isPermissionAddSetting();
             if (!Globals.isPermissionTop() && !Globals.isPermissionAddSetting())
             {
                 //แถบรหัสพนักงาน

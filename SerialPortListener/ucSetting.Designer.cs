@@ -52,6 +52,7 @@
             this.tbBackupDir = new System.Windows.Forms.TextBox();
             this.btnBrowseBackupDir = new System.Windows.Forms.Button();
             this.chkAutoBackup = new System.Windows.Forms.CheckBox();
+            this.chkOwnWeightOnly = new System.Windows.Forms.CheckBox();
             this.lbLastAutoBackupTitle = new System.Windows.Forms.Label();
             this.lbLastAutoBackup = new System.Windows.Forms.Label();
             this.btnBackup = new System.Windows.Forms.Button();
@@ -287,12 +288,24 @@
             this.tabPage13.Controls.Add(this.gbReportTemplate);
             this.tabPage13.Controls.Add(this.btnSaveBackupConfig);
             this.tabPage13.Controls.Add(this.groupBox5);
+            this.tabPage13.Controls.Add(this.chkOwnWeightOnly);
             this.tabPage13.Location = new System.Drawing.Point(4, 26);
             this.tabPage13.Name = "tabPage13";
             this.tabPage13.Size = new System.Drawing.Size(753, 460);
             this.tabPage13.TabIndex = 12;
             this.tabPage13.Text = "Setting";
             this.tabPage13.UseVisualStyleBackColor = true;
+            // 
+            // chkOwnWeightOnly
+            // 
+            this.chkOwnWeightOnly.AutoSize = true;
+            this.chkOwnWeightOnly.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.chkOwnWeightOnly.Location = new System.Drawing.Point(12, 405);
+            this.chkOwnWeightOnly.Name = "chkOwnWeightOnly";
+            this.chkOwnWeightOnly.Size = new System.Drawing.Size(320, 25);
+            this.chkOwnWeightOnly.TabIndex = 20;
+            this.chkOwnWeightOnly.Text = "มองเห็นรายการชั่งเฉพาะ user ของตัวเอง";
+            this.chkOwnWeightOnly.UseVisualStyleBackColor = true;
             // 
             // gbReportTemplate
             // 
@@ -2348,6 +2361,7 @@
         private System.Windows.Forms.Button btnBrowseBackupDir;
         private System.Windows.Forms.Button btnSaveBackupConfig;
         private System.Windows.Forms.CheckBox chkAutoBackup;
+        private System.Windows.Forms.CheckBox chkOwnWeightOnly;
         private System.Windows.Forms.Label lbLastAutoBackupTitle;
         private System.Windows.Forms.Label lbLastAutoBackup;
         private System.Windows.Forms.Button btnBackup;
