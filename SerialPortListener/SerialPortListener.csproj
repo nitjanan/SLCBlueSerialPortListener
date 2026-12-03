@@ -380,6 +380,7 @@
     </Compile>
     <Compile Include="Globals.cs" />
     <Compile Include="KrabiStpMode.cs" />
+    <Compile Include="OwnWeightOnlySetting.cs" />
     <Compile Include="LineTypeWorkflow.cs" />
     <Compile Include="LineTypeTotals.cs" />
     <Compile Include="MigrationRunner.cs" />

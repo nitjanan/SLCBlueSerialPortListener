@@ -60,6 +60,7 @@
             this.lbAutoBackupTimeTo = new System.Windows.Forms.Label();
             this.dtpAutoBackupEnd = new System.Windows.Forms.DateTimePicker();
             this.chkKrabiStpMode = new System.Windows.Forms.CheckBox();
+            this.chkOwnWeightOnly = new System.Windows.Forms.CheckBox();
             this.tabPage1 = new System.Windows.Forms.TabPage();
             this.btDelScale = new System.Windows.Forms.Button();
             this.btSaveScale = new System.Windows.Forms.Button();
@@ -293,6 +294,7 @@
             this.tabPage13.Controls.Add(this.btnSaveBackupConfig);
             this.tabPage13.Controls.Add(this.groupBox5);
             this.tabPage13.Controls.Add(this.chkKrabiStpMode);
+            this.tabPage13.Controls.Add(this.chkOwnWeightOnly);
             this.tabPage13.Location = new System.Drawing.Point(4, 26);
             this.tabPage13.Name = "tabPage13";
             this.tabPage13.Size = new System.Drawing.Size(761, 466);
@@ -651,6 +653,18 @@
             this.chkKrabiStpMode.TabIndex = 16;
             this.chkKrabiStpMode.Text = "ท่าเรือ STP Mode (Port Version)";
             this.chkKrabiStpMode.UseVisualStyleBackColor = true;
+            // 
+            // chkOwnWeightOnly
+            // 
+            this.chkOwnWeightOnly.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left)));
+            this.chkOwnWeightOnly.AutoSize = true;
+            this.chkOwnWeightOnly.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.chkOwnWeightOnly.Location = new System.Drawing.Point(290, 385);
+            this.chkOwnWeightOnly.Name = "chkOwnWeightOnly";
+            this.chkOwnWeightOnly.Size = new System.Drawing.Size(320, 25);
+            this.chkOwnWeightOnly.TabIndex = 17;
+            this.chkOwnWeightOnly.Text = "มองเห็นรายการชั่งเฉพาะ user ของตัวเอง";
+            this.chkOwnWeightOnly.UseVisualStyleBackColor = true;
             // 
             // tabPage1
             // 
@@ -2442,6 +2456,7 @@
         private System.Windows.Forms.Label lbAutoBackupTimeTo;
         private System.Windows.Forms.DateTimePicker dtpAutoBackupEnd;
         private System.Windows.Forms.CheckBox chkKrabiStpMode;
+        private System.Windows.Forms.CheckBox chkOwnWeightOnly;
         private System.Windows.Forms.Label lblReportTemplate;
         private System.Windows.Forms.ComboBox cboReportTemplate;
         private System.Windows.Forms.Button btPreviewBill;

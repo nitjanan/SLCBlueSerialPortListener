@@ -313,8 +313,14 @@ namespace SerialPortListener
                 sql.Append("SELECT * FROM public.weight where วันที่ between '").Append(dateFrom.Value.ToString("yyyy-MM-dd")).Append("'  AND  '").Append(dateTo.Value.ToString("yyyy-MM-dd")).Append("'");
                 if (cbbSearchWeight.SelectedIndex == 1)
                     sql.Append(" AND น้ำหนักรวม = '0.00' ");
+                // ตั้งค่า: มองเห็นรายการชั่งเฉพาะ user ที่ login (รหัสผู้ชั่ง = username)
+                bool ownOnly = OwnWeightOnlySetting.IsEnabled;
+                if (ownOnly)
+                    sql.Append(" AND TRIM(CAST(รหัสผู้ชั่ง AS text)) = ? ");
                 sql.Append(" ORDER BY วันที่, เลขที่เอกสาร");
                 OdbcDataAdapter cmd = new OdbcDataAdapter(sql.ToString(), dl.sqlConn());
+                if (ownOnly)
+                    cmd.SelectCommand.Parameters.AddWithValue("@user", (Globals.Username ?? "").Trim());
                 DataTable dt = new DataTable();
                 cmd.Fill(dt);
                 tableDataFromDB.DataSource = dt;

@@ -104,6 +104,17 @@ namespace SerialPortListener
 
             chkKrabiStpMode.Checked = KrabiStpMode.IsEnabled;
             chkKrabiStpMode.Enabled = Globals.isPermissionAddSetting();
+
+            chkOwnWeightOnly.Checked = OwnWeightOnlySetting.IsEnabled;
+            chkOwnWeightOnly.Enabled = Globals.isPermissionAddSetting();
+            // บันทึกทันทีเมื่อติ๊ก ไม่ต้องรอปุ่มบันทึก (ปุ่มนั้นอาจ return ก่อนถ้ายังไม่ตั้ง pg_dump/Backup Folder)
+            chkOwnWeightOnly.CheckedChanged += chkOwnWeightOnly_CheckedChanged;
+        }
+
+        private void chkOwnWeightOnly_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!OwnWeightOnlySetting.Save(chkOwnWeightOnly.Checked))
+                MessageBox.Show("บันทึกการตั้งค่าไม่สำเร็จ", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         private void ucSetting_Load(object sender, EventArgs e)
