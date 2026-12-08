@@ -490,6 +490,7 @@
     <Compile Include="Utils.cs" />
     <Compile Include="Weight.cs" />
     <Compile Include="WeightDeliverySync.cs" />
+    <Compile Include="WebAppApi.cs" />
     <Compile Include="UserScaleSync.cs" />
     <Compile Include="WeightMirrorSync.cs" />
     <Compile Include="WeightMirrorRestore.cs" />

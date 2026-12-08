@@ -251,7 +251,7 @@ namespace SerialPortListener
                 {
                     if (!silent)
                     {
-                        MessageBox.Show("ไม่สามารถเชื่อมต่อ Server เพื่อเช็คอัพเดทได้\r\n\r\nสาเหตุ: ไม่พบ url ใน base_api id = 1 (หรืออ่านจาก database ไม่ได้)",
+                        MessageBox.Show("ไม่สามารถเชื่อมต่อ Server เพื่อเช็คอัพเดทได้\r\n\r\nสาเหตุ: ไม่พบ url ใน base_api id = 3 / 1 (หรืออ่านจาก database ไม่ได้)",
                             "เช็คอัพเดท", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     }
                     return;
@@ -5872,6 +5872,9 @@ namespace SerialPortListener
             string token = "";
 
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
+            // web app กลาง : id = 1 -> ใช้ id = 3 ถ้าต่อได้ ไม่งั้นใช้ id = 1 (ดู WebAppApi.cs)
+            if (base_api_id == WebAppApi.FallbackId)
+                base_api_id = WebAppApi.Id;
             pgCommand.CommandText = "SELECT url, username, password, comp_code, token FROM base_api where id = " + base_api_id;
             try
             {
@@ -6508,7 +6511,7 @@ namespace SerialPortListener
                         string why = (apiResult.ErrorMessage ?? "").Trim();
                         if (why.Length > 200) why = why.Substring(0, 200) + "...";
                         MessageBox.Show(
-                            "ไม่สามารถเชื่อมต่อ web app (base_api id = 1) ได้\n" +
+                            "ไม่สามารถเชื่อมต่อ web app (base_api id = 3 / 1) ได้\n" +
                             (why.Length > 0 ? "สาเหตุ : " + why + "\n" : "") +
                             "\nเปิดตารางใบส่งของไม่ได้ เพราะ web app ใช้คำนวณจำนวนเที่ยว / ยอดที่ชั่งได้จริง\n" +
                             "กรุณาตรวจสอบ Internet แล้วกดดึงใบส่งของใหม่อีกครั้ง",

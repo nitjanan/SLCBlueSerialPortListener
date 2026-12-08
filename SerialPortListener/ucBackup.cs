@@ -270,6 +270,10 @@ namespace SerialPortListener
         {
             string url = "", username = "", password = "", compCode = "", token = "";
 
+            // web app กลาง : id = 1 -> ใช้ id = 3 ถ้าต่อได้ ไม่งั้นใช้ id = 1 (ดู WebAppApi.cs)
+            if (baseApiId == WebAppApi.FallbackId)
+                baseApiId = WebAppApi.Id;
+
             try
             {
                 dl.connect();

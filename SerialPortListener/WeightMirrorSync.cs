@@ -163,19 +163,21 @@ namespace SerialPortListener
             public string TableName, RowId, Action, Payload, QueuedAt;
         }
 
-        // base_api id = 1 : web app กลาง (login + comp_code) ; id = 2 comp_code = เหมืองของตาชั่งนี้
+        // base_api id = 3 (หรือ 1 ถ้าต่อ 3 ไม่ได้) : web app กลาง (login + comp_code) ; id = 2 comp_code = เหมืองของตาชั่งนี้
         internal static ApiConfig ReadConfig(OdbcConnection conn)
         {
             var cfg = new ApiConfig();
+            // web app กลาง : ใช้ id = 3 ถ้าต่อได้ ไม่งั้นใช้ id = 1 (ดู WebAppApi.cs)
+            int webAppId = WebAppApi.Id;
             using (OdbcCommand cmd = conn.CreateCommand())
             {
-                cmd.CommandText = "SELECT id, url, username, password, comp_code FROM base_api WHERE id IN (1, 2)";
+                cmd.CommandText = "SELECT id, url, username, password, comp_code FROM base_api WHERE id IN (" + webAppId + ", 2)";
                 using (OdbcDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
                     {
                         int id = Convert.ToInt32(reader["id"]);
-                        if (id == 1)
+                        if (id == webAppId)
                         {
                             cfg.BaseUrl = reader["url"].ToString().TrimEnd('/');
                             cfg.Username = reader["username"].ToString();
