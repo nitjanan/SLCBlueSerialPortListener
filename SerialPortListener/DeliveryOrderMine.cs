@@ -131,7 +131,7 @@ namespace SerialPortListener
             {
                 using (OdbcCommand cmd = (OdbcCommand)dl.sqlConn().CreateCommand())
                 {
-                    cmd.CommandText = "SELECT url, username, password FROM base_api WHERE id = 1";
+                    cmd.CommandText = "SELECT url, username, password FROM base_api WHERE id = " + WebAppApi.Id;
                     using (OdbcDataReader reader = cmd.ExecuteReader())
                     {
                         if (reader.Read())

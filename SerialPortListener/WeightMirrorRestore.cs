@@ -328,7 +328,7 @@ namespace SerialPortListener
             {
                 WeightMirrorSync.ApiConfig cfg = WeightMirrorSync.ReadConfig(dl.sqlConn());
                 if (string.IsNullOrWhiteSpace(cfg.BaseUrl))
-                    throw new Exception("ไม่พบ url ใน base_api id = 1");
+                    throw new Exception("ไม่พบ url ใน base_api id = 3 / 1");
                 if (string.IsNullOrWhiteSpace(cfg.StationCode))
                     throw new Exception("ไม่พบรหัสตาชั่ง (base_weight_station.code ของ base_weight_station_id = 1)\r\n" +
                                         "ตั้งรหัสตาชั่งให้ถูกต้องก่อน (ดาว์นโหลดการตั้งค่า หรือแก้ในตาราง base_weight_station)");

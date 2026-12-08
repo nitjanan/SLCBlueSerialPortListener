@@ -24,7 +24,7 @@ namespace SerialPortListener
             try
             {
                 OdbcCommand apiCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                apiCommand.CommandText = "SELECT url, username, password FROM base_api WHERE id = 1";
+                apiCommand.CommandText = "SELECT url, username, password FROM base_api WHERE id = " + WebAppApi.Id;
                 using (OdbcDataReader reader = apiCommand.ExecuteReader())
                 {
                     if (reader.Read())
