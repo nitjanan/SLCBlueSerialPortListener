@@ -1096,7 +1096,20 @@ namespace SerialPortListener
 
         private void MainForm_Load(object sender, EventArgs e)
         {
+            // ช่องทีมมีแค่ [ทีม, ""] เลื่อนลูกกลิ้งเมาส์ตอนช่องนี้มี focus ทีมจะกลายเป็นค่าว่างโดยไม่รู้ตัว
+            cbbCarTeam.MouseWheel -= cbbCarTeam_MouseWheel;
+            cbbCarTeam.MouseWheel += cbbCarTeam_MouseWheel;
+        }
 
+        // ไม่ให้ลูกกลิ้งเมาส์เปลี่ยนทีม เว้นแต่เปิด dropdown อยู่ (ให้เลื่อนดูรายการได้ตามปกติ)
+        private void cbbCarTeam_MouseWheel(object sender, MouseEventArgs e)
+        {
+            if (cbbCarTeam.DroppedDown)
+                return;
+
+            HandledMouseEventArgs handled = e as HandledMouseEventArgs;
+            if (handled != null)
+                handled.Handled = true;
         }
 
         private void chkDirectPrint_CheckedChanged(object sender, EventArgs e)
@@ -1872,11 +1885,43 @@ namespace SerialPortListener
 
             if ((DateTime.Today - dtDate.Value.Date).TotalDays > 1)
             {
+                // รายการค้างชั่ง (ชั่งเข้าแล้ว มีแค่น้ำหนักรถ ยังไม่ได้ชั่งออก) ให้บันทึกต่อได้ แม้วันที่จะย้อนหลัง
+                if (isPendingWeighOut(tbId.Text))
+                    return true;
+
                 MessageBox.Show("ไม่สามารถบันทึกข้อมูลย้อนหลังได้", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return false;
             }
 
             return true;
+        }
+
+        // เช็คจากค่าที่บันทึกไว้ใน DB (ไม่ใช่ค่าบนฟอร์ม เพราะตอนชั่งออกช่องน้ำหนักรวมจะมีค่าแล้ว)
+        // true = รายการนี้มีอยู่แล้ว มีน้ำหนักรถ แต่น้ำหนักรวมยังเป็น 0
+        private bool isPendingWeighOut(string weightId)
+        {
+            if (string.IsNullOrEmpty(weightId))
+                return false;
+
+            OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
+            pgCommand.CommandText =
+                "SELECT COUNT(*) FROM weight WHERE weight_id = ? " +
+                "AND COALESCE(น้ำหนักรถ, 0) <> 0 AND COALESCE(น้ำหนักรวม, 0) = 0";
+            pgCommand.Parameters.AddWithValue("", weightId);
+            try
+            {
+                dl.connect();
+                object result = pgCommand.ExecuteScalar();
+                return result != null && result != DBNull.Value && Convert.ToInt32(result) > 0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+            finally
+            {
+                dl.close();
+            }
         }
 
         private async void btSave_Click(object sender, EventArgs e)
@@ -2156,6 +2201,10 @@ namespace SerialPortListener
             else
             {
                 isPasswordCorrect = checkCancelAction();
+
+                // ทีมหายโดยไม่ตั้งใจ (เทียบกับค่าที่บันทึกไว้)
+                if (!confirmCarTeamChange(tmpWeightId))
+                    return false;
 
                 // TRANSPORT EMPTY
                 if (tbDoId.Text != "" && cbbTransport.Text == "")
@@ -3145,6 +3194,76 @@ namespace SerialPortListener
             {
                 dl.close();
             }
+        }
+
+        // ชื่อทีมที่บันทึกไว้ในฐานข้อมูลของรายการนี้ (ค่าก่อนแก้)
+        private string getSavedCarTeamName(string weightId)
+        {
+            if (string.IsNullOrEmpty(weightId))
+                return "";
+
+            OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
+            pgCommand.CommandText = "SELECT ทีม FROM weight WHERE weight_id = ?";
+            pgCommand.Parameters.AddWithValue("", weightId);
+            try
+            {
+                dl.connect();
+                object result = pgCommand.ExecuteScalar();
+                return result == null || result == DBNull.Value ? "" : result.ToString().Trim();
+            }
+            catch (Exception)
+            {
+                return "";
+            }
+            finally
+            {
+                dl.close();
+            }
+        }
+
+        // ทีมเคยถูกล้างเป็นค่าว่างตอนชั่งออกโดยไม่ตั้งใจ (เลือกรายการว่างใน dropdown ทีม)
+        // และถ้าแก้ช่องทะเบียนรถ fillCarTeamCombo จะเปลี่ยนทีมเป็นทีมของรถคันใหม่เงียบ ๆ
+        // ถ้ารายการเดิมมีทีม แต่ตอนนี้ช่องทีมว่างหรือเป็นทีมอื่น ให้ถามยืนยันก่อนบันทึก : true = บันทึกต่อได้
+        // รายการเดิมไม่มีทีม แล้วเพิ่งเลือกทีม = ไม่ต้องถาม
+        private bool confirmCarTeamChange(string weightId)
+        {
+            string currentTeam = (cbbCarTeam.Text ?? "").Trim();
+
+            string savedTeam = getSavedCarTeamName(weightId);
+            if (savedTeam == "" || currentTeam == savedTeam)
+                return true;
+
+            string message;
+            string title;
+            if (currentTeam == "")
+            {
+                message = "รายการนี้เดิมมีทีม \"" + savedTeam + "\" แต่ตอนนี้ช่องทีมว่าง\r\n\r\n" +
+                          "ต้องการบันทึกโดยลบทีมออกหรือไม่?\r\n" +
+                          "(กด No เพื่อกลับไปเลือกทีม)";
+                title = "ทีมว่าง";
+            }
+            else
+            {
+                message = "ทีมของรายการนี้ถูกเปลี่ยน\r\n\r\n" +
+                          "เดิม : " + savedTeam + "\r\n" +
+                          "ใหม่ : " + currentTeam + "\r\n\r\n" +
+                          "ต้องการบันทึกเป็นทีมใหม่หรือไม่?\r\n" +
+                          "(กด No เพื่อกลับไปเลือกทีม)";
+                title = "ทีมถูกเปลี่ยน";
+            }
+
+            DialogResult answer = MessageBox.Show(
+                message,
+                title,
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+
+            if (answer == DialogResult.Yes)
+                return true;
+
+            cbbCarTeam.Select();
+            return false;
         }
 
         private void updateDeliveryOrder(string do_id)
