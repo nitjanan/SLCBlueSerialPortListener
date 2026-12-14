@@ -1094,6 +1094,22 @@ namespace SerialPortListener
             if (confirmResult != DialogResult.Yes)
                 return;
 
+            // อัพโหลดวันนี้ก่อน 17:00 รายการที่ยังแก้ไม่เสร็จ (เช่น ราคายังเป็น 0) จะขึ้นเว็บไปก่อน
+            // และกดอัพโหลดซ้ำทีหลังจะไม่อัพเดต (เว็บตอบ 409 duplicate)
+            DateTime now = DateTime.Now;
+            if (tbdateULWeight.Value.Date == now.Date && now.TimeOfDay < new TimeSpan(17, 0, 0))
+            {
+                DialogResult earlyResult = MessageBox.Show(
+                    $"ขณะนี้เวลา {now:HH:mm} น. ยังไม่ถึง 17:00 น.\n\n" +
+                    "รายการชั่งของวันนี้ที่อัพโหลดไปแล้ว หากแก้ไขภายหลัง (เช่น ใส่ราคา, ทีม) " +
+                    "จะไม่ถูกอัพเดตบนเว็บเมื่อกดอัพโหลดซ้ำ\n\n" +
+                    "ต้องการอัพโหลดตอนนี้จริงหรือไม่?",
+                    "ยังไม่ถึงเวลาอัพโหลด", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                    MessageBoxDefaultButton.Button2);
+                if (earlyResult != DialogResult.Yes)
+                    return;
+            }
+
             btULWeight.Enabled = false;
 
             frmDownloadProgress progress = new frmDownloadProgress();
