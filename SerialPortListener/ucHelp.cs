@@ -28,7 +28,8 @@ namespace SerialPortListener
         private SerialPortManager _spManager;
 
         private readonly object _rxLock = new object();
-        private StringBuilder _rxBuffer = new StringBuilder();
+        // เก็บเป็นไบต์ดิบ แล้วค่อยแปลงเป็นข้อความใน timerRx_Tick (เธรด UI) ตามรูปแบบที่เลือกในคอมโบ
+        private readonly List<byte> _rxBuffer = new List<byte>();
         private const int MaxRxTextLength = 2000;
 
         // Program Files (ที่ติดตั้งโปรแกรม) เขียนไฟล์ไม่ได้ถ้าไม่ใช่ admin จึงเก็บ config ไว้ใน AppData ของผู้ใช้แทน
@@ -333,10 +334,9 @@ namespace SerialPortListener
         {
             try
             {
-                string str = Encoding.ASCII.GetString(e.Data);
                 lock (_rxLock)
                 {
-                    _rxBuffer.Append(str);
+                    _rxBuffer.AddRange(e.Data);
                 }
             }
             catch (Exception)
@@ -348,14 +348,16 @@ namespace SerialPortListener
         // tick in one go, instead of once per DataReceived event.
         private void timerRx_Tick(object sender, EventArgs e)
         {
-            string pending;
+            byte[] pendingBytes;
             lock (_rxLock)
             {
-                if (_rxBuffer.Length == 0)
+                if (_rxBuffer.Count == 0)
                     return;
-                pending = _rxBuffer.ToString();
+                pendingBytes = _rxBuffer.ToArray();
                 _rxBuffer.Clear();
             }
+            // แปลงตามรูปแบบที่เลือก (รูปแบบ 17 ต้องตัดบิต parity) ข้อมูลดิบหน้านี้จะได้ตรงกับหน้าชั่ง
+            string pending = SerialDataHandler.Decode(GetPreviewHandler(), pendingBytes);
 
             try
             {
