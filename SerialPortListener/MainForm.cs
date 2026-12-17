@@ -1312,7 +1312,7 @@ namespace SerialPortListener
                 return;
             }
 
-            string str = Encoding.ASCII.GetString(e.Data);
+            string str = SerialDataHandler.Decode(h, e.Data);
 
             if (h.Buffered)
             {

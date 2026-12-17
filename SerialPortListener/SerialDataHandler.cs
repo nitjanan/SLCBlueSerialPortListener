@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Ports;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace SerialPortListener
@@ -50,6 +51,8 @@ namespace SerialPortListener
             public bool NoDataTimeout;    // ไม่มีข้อมูลเข้าภายใน 1.5 วินาที ให้แสดง Error
             public bool AutoWeight;       // ผู้ใช้ที่มีสิทธิ auto_weight ให้ตั้งน้ำหนักเป็น 100 โดยไม่อ่านพอร์ต
             public bool Buffered;         // รับข้อมูลลงบัฟเฟอร์ แล้วให้ timer อัปเดตหน้าจอแทน
+            public bool StripParityBit;   // ตัดบิตที่ 8 (parity) ทิ้งก่อนแปลงเป็นข้อความ สำหรับตาชั่ง 7E1 ที่ไดรเวอร์/สาย USB ไม่ตัดให้
+                                          // LineFrame: ตัด STX/อักขระควบคุมหัวท้ายบรรทัดก่อนเทียบ FrameRegex ด้วย
 
             // ใช้เฉพาะ LineFrame / LineMarker
             public string FrameRegex;
@@ -145,7 +148,14 @@ namespace SerialPortListener
             // ค่าบวกตัด 0 ด้านหน้า ค่าติดลบคงไว้ตามที่รับมา (TrimStart('0') ไม่แตะ "-00..." ให้ผลเหมือนต้นทาง)
             new HandlerInfo { Key = "STX_CR_SIGNED", DisplayName = "19. STX + CR (รองรับน้ำหนักติดลบ) [SRD]",
                 SourceBranch = "SRD_Blue_11/03/25, SRD_Pink_11/03/25", Mode = ParseMode.Delimited,
-                Terminator = "\r", Start = "\u0002", Pattern = @"-?\d+", MaxTextLength = 500 }
+                Terminator = "\r", Start = "\u0002", Pattern = @"-?\d+", MaxTextLength = 500 },
+
+            // เหมือนข้อ 17 แต่สำหรับตาชั่งกระบี่ที่ส่ง 7 บิต + even parity ผ่านสาย USB-Serial ที่ไม่ตัดบิต parity ให้
+            // (ข้อมูลดิบในข้อ 17 จะเห็นเป็น "?(0?????30?????0?") ตัดบิตที่ 8 ทิ้ง และตัด STX/อักขระควบคุมหน้า '(' ออก
+            // ใช้ได้ทั้งตั้งพอร์ต 8/None และ 7/Even
+            new HandlerInfo { Key = "KRABI_FRAME_7E1", DisplayName = "20. อ่านทีละบรรทัดแบบมีสถานะ (กระบี่) ตัดบิต parity 7E1 [KRABI]",
+                SourceBranch = "KRABI_STP_2026", Mode = ParseMode.LineFrame, Buffered = true, StripParityBit = true,
+                FrameRegex = @"^\((?<status>[^\r\n])[ \t]*(?<weight>[-+]?\d+)[ \t]+(?<extra>[-+]?\d+)[ \t]*$" }
         };
 
         private static readonly string ConfigPath =
@@ -326,6 +336,22 @@ namespace SerialPortListener
         }
 
         private static readonly char[] LineBreaks = new char[] { '\r', '\n' };
+        private static readonly char[] FrameControlChars = new char[] { '\u0000', '\u0002', '\u0003', '\u0004', '\u0017', '\u001C', '\u001D', '\u001E', '\u001F' };
+
+        /// <summary>แปลงไบต์จากพอร์ตเป็นข้อความ ASCII
+        /// ใช้กับรูปแบบที่ตั้ง StripParityBit (ข้อ 20) ตาชั่งกระบี่ส่ง 7 บิต + even parity บางสาย USB-Serial ส่งบิต parity มาเป็นบิตที่ 8 ด้วยแม้ตั้ง 7E1 แล้ว
+        /// ไบต์ที่มีบิตนี้ (ช่องว่าง, CR, เลข 1/2/4/7/8 ฯลฯ) จะกลายเป็น '?' ทำให้อ่านค่าไม่ได้ จึงตัดบิตนี้ทิ้งก่อน</summary>
+        public static string Decode(HandlerInfo h, byte[] data)
+        {
+            if (data == null || data.Length == 0)
+                return string.Empty;
+            if (h == null || !h.StripParityBit)
+                return Encoding.ASCII.GetString(data);
+            char[] chars = new char[data.Length];
+            for (int i = 0; i < data.Length; i++)
+                chars[i] = (char)(data[i] & 0x7F);
+            return new string(chars);
+        }
 
         /// <summary>
         /// แยกค่าน้ำหนัก เป็นฟังก์ชันล้วน ไม่แตะ UI จึงเอาไปทดสอบแยกได้
@@ -468,7 +494,11 @@ namespace SerialPortListener
             while (end > 0)
             {
                 int start = raw.LastIndexOfAny(LineBreaks, end - 1) + 1;
-                Match m = re.Match(raw.Substring(start, end - start));
+                string line = raw.Substring(start, end - start);
+                // รูปแบบ 20: ตาชั่งส่ง STX/อักขระควบคุมนำหน้า '(' ตัดทิ้งก่อนเทียบ (รูปแบบ 17 คงเดิม)
+                if (h.StripParityBit)
+                    line = line.Trim(FrameControlChars);
+                Match m = re.Match(line);
                 if (m.Success)
                 {
                     string w = m.Groups["weight"].Value;
