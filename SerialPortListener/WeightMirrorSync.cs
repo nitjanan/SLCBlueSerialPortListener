@@ -39,7 +39,7 @@ namespace SerialPortListener
         // ปิดระบบสำเนา weight_mirror ไว้ก่อน : ไม่ส่งข้อมูล, ไม่สร้าง sync_outbox/trigger, ลบ trigger ที่มีอยู่ออก, ซ่อนปุ่มกู้ข้อมูล
         // เปิดกลับ = เปลี่ยนเป็น true แล้ว build ใหม่ (ตอนเปิดโปรแกรม MigrationRunner จะสร้าง trigger กลับให้เอง)
         // เปิดแล้วก็ยังไม่ส่ง จนกว่า server จะเปิดให้ตาชั่งนี้ (admin : ตารางส่งสำเนาข้อมูลชั่ง)
-        public static readonly bool Enabled = false;
+        public static readonly bool Enabled = true;
 
         private const string MirrorEndpoint = "/weightmirror/api/bulk/";
         private const string ConfigEndpoint = "/weightmirror/api/config/";
