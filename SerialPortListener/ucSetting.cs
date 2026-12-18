@@ -1658,6 +1658,8 @@ namespace SerialPortListener
         // ตั้งค่าตรงกับ backupSql_m.bat ใน C:\Users\Userpc\Documents\backupSqlNew\script\ แต่รันผ่าน pg_dump.exe โดยตรงจาก C# แทนการเรียก .bat
         // พารามิเตอร์การเชื่อมต่อ (host/port/database/user/password) อ่านจาก ODBC DSN "PostgreSQLS" เดียวกับที่ Datalayer ใช้ แทนการฝังค่าตายตัว
         private const string OdbcDsnName = "PostgreSQLS";
+        // ตารางที่ยอมข้ามข้อมูลได้ถ้า pg_dump อ่านไม่ได้ (ข้อมูลไม่สำคัญ ไม่ควรทำให้ backup ทั้งฐานล้ม)
+        private const string OptionalBackupTable = "weight_log";
         // Program Files (ที่ติดตั้งโปรแกรม) เขียนไฟล์ไม่ได้ถ้าไม่ใช่ admin จึงเก็บ config/log ไว้ใน AppData ของผู้ใช้แทน
         // AppDataDir is per-build (see Utils.AppDataDir) so Blue and Pink never share the same config file.
         private static readonly string AppDataDir = Utils.AppDataDir;
@@ -1905,15 +1907,50 @@ namespace SerialPortListener
                 log($"Output File     : {backupFile}");
                 log("===========================================");
 
-                int exitCode = await RunPgDumpAsync(pgDumpPath, dsn, backupFile, log);
+                bool skippedOptionalTable = false;
+                bool optionalTableFailed = false;
+                Action<string> watchLog = line =>
+                {
+                    log(line);
+                    if (line.IndexOf("table \"" + OptionalBackupTable + "\" failed", StringComparison.OrdinalIgnoreCase) >= 0)
+                        optionalTableFailed = true;
+                };
+
+                int exitCode = await RunPgDumpAsync(pgDumpPath, dsn, backupFile, "", watchLog);
+
+                // weight_log ไม่สำคัญ: ถ้ารอบแรกล้มเพราะอ่านตารางนี้ไม่ได้ (เช่น page เสีย) ให้ลองใหม่โดยข้ามข้อมูลตารางนี้
+                // โครงสร้างตารางยังอยู่ในไฟล์ backup มีแค่ข้อมูลที่ไม่ถูกสำรอง
+                if (exitCode != 0 && optionalTableFailed)
+                {
+                    TryDeleteFile(backupFile);
+                    backupFile = System.IO.Path.Combine(backupDir, $"{dsn.Database}_{dateTime}_no_{OptionalBackupTable}.backup");
+
+                    log("===========================================");
+                    log($"สำรองตาราง public.{OptionalBackupTable} ไม่สำเร็จ ลองใหม่โดยข้ามข้อมูลตารางนี้");
+                    log($"Output File     : {backupFile}");
+                    log("===========================================");
+
+                    exitCode = await RunPgDumpAsync(pgDumpPath, dsn, backupFile,
+                        $"--exclude-table-data=public.{OptionalBackupTable} ", log);
+                    skippedOptionalTable = exitCode == 0;
+                }
 
                 if (exitCode == 0)
                 {
+                    string skippedNote = skippedOptionalTable
+                        ? $"(ข้ามข้อมูลตาราง public.{OptionalBackupTable} เพราะอ่านไม่ได้)"
+                        : "";
                     log("===== Backup Success =====");
                     log(backupFile);
-                    lbLastAutoBackup.Text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ({(isAuto ? "อัตโนมัติ" : "manual")}) สำเร็จ";
+                    if (skippedOptionalTable)
+                        log(skippedNote);
+                    lbLastAutoBackup.Text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ({(isAuto ? "อัตโนมัติ" : "manual")}) สำเร็จ"
+                        + (skippedOptionalTable ? $" (ไม่รวม {OptionalBackupTable})" : "");
                     if (!isAuto)
-                        MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + backupFile, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + backupFile
+                            + (skippedOptionalTable ? "\r\n" + skippedNote : ""),
+                            "Backup", MessageBoxButtons.OK,
+                            skippedOptionalTable ? MessageBoxIcon.Warning : MessageBoxIcon.Information);
                 }
                 else
                 {
@@ -1941,7 +1978,8 @@ namespace SerialPortListener
             }
         }
         // เทียบกับคำสั่ง pg_dump ใน backupSql_m.bat: -h -p -U -F c -b -v -f <file> <database>
-        private Task<int> RunPgDumpAsync(string pgDumpPath, PgDsnInfo dsn, string backupFile, Action<string> log)
+        // extraArgs: อาร์กิวเมนต์เพิ่มเติม (ลงท้ายด้วยช่องว่าง) เช่น --exclude-table-data=... ส่ง "" ถ้าไม่มี
+        private Task<int> RunPgDumpAsync(string pgDumpPath, PgDsnInfo dsn, string backupFile, string extraArgs, Action<string> log)
         {
             var tcs = new TaskCompletionSource<int>();
 
@@ -1950,7 +1988,7 @@ namespace SerialPortListener
             var psi = new ProcessStartInfo
             {
                 FileName = pgDumpPath,
-                Arguments = $"-h {dsn.Host} -p {port} -U {dsn.Username} -F c -b -v -f \"{backupFile}\" {dsn.Database}",
+                Arguments = $"-h {dsn.Host} -p {port} -U {dsn.Username} -F c -b -v {extraArgs}-f \"{backupFile}\" {dsn.Database}",
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -1972,6 +2010,9 @@ namespace SerialPortListener
             };
             process.Exited += (s, ev) =>
             {
+                // Exited อาจมาก่อนอ่าน stdout/stderr ครบ: WaitForExit() แบบไม่มี timeout รอให้อ่าน output ที่ค้างจนหมดก่อน
+                // (DoBackupAsync ต้องเห็นข้อความ error ทุกบรรทัดเพื่อตัดสินว่าจะลองใหม่แบบข้าม weight_log หรือไม่)
+                process.WaitForExit();
                 tcs.TrySetResult(process.ExitCode);
                 process.Dispose();
             };
@@ -2025,6 +2066,19 @@ namespace SerialPortListener
             catch (Exception)
             {
                 // ไม่ทำให้ auto backup ล้มเหลวเพียงเพราะเขียน log ไม่ได้
+            }
+        }
+        // ลบไฟล์ backup ที่ค้างครึ่งทางจากรอบที่ล้ม ไม่ให้คนเข้าใจผิดว่าเป็นไฟล์ที่ใช้ restore ได้
+        private static void TryDeleteFile(string path)
+        {
+            try
+            {
+                if (System.IO.File.Exists(path))
+                    System.IO.File.Delete(path);
+            }
+            catch (Exception)
+            {
+                // ลบไม่ได้ก็ไม่เป็นไร รอบใหม่ใช้ชื่อไฟล์อื่นอยู่แล้ว
             }
         }
         private static int Clamp(int value, int min, int max)
