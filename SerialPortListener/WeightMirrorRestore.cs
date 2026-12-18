@@ -156,8 +156,19 @@ namespace SerialPortListener
             WeightMirrorSync.ApiConfig cfg = ReadConfig();
             var source = new RestoreSource { StationCode = cfg.StationCode };
 
-            JObject data = await GetJsonAsync(cfg,
-                $"{cfg.BaseUrl}/weightmirror/api/stations/?station_code={Uri.EscapeDataString(cfg.StationCode)}&table_name=weight") as JObject ?? new JObject();
+            // server ที่ยังไม่มีระบบสำเนา (404) หรือเรียกไม่สำเร็จ : ยังเปิดหน้าต่างได้ กู้เฉพาะรายการที่อัพโหลดแล้ว
+            // (ปุ่มแสดงตามสิทธิ์ ไม่ขึ้นกับว่าเปิดส่งสำเนาหรือยัง) ; login ไม่ผ่านจะไป error ตอนกู้แทน
+            JObject data;
+            try
+            {
+                data = await GetJsonAsync(cfg,
+                    $"{cfg.BaseUrl}/weightmirror/api/stations/?station_code={Uri.EscapeDataString(cfg.StationCode)}&table_name=weight") as JObject ?? new JObject();
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.TraceWarning("WeightMirrorRestore: ดึงรายการสำเนาไม่ได้ ใช้แค่รายการที่อัพโหลดแล้ว : " + ex.Message);
+                data = new JObject();
+            }
 
             // server รุ่นเก่าไม่มี field นี้ = null
             if (DateTime.TryParseExact(data["weight_first_date"]?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
