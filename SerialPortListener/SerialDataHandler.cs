@@ -59,6 +59,7 @@ namespace SerialPortListener
             public string Marker;
             public int FieldLength;
             public int DecimalPlaces;
+            public int RoundDownStep;     // LineFrame: ปัดค่าลงเป็นขั้นตามนี้ (เช่น 10: 95 -> 90), 0 = ไม่ปัด
         }
 
         public const string DefaultKey = "KG_CR";
@@ -159,7 +160,15 @@ namespace SerialPortListener
             // ใช้ได้ทั้งตั้งพอร์ต 8/None และ 7/Even
             new HandlerInfo { Key = "KRABI_FRAME_7E1", DisplayName = "20. อ่านทีละบรรทัดแบบมีสถานะ (กระบี่) ตัดบิต parity 7E1 [KRABI]",
                 SourceBranch = "KRABI_STP_2026", Mode = ParseMode.LineFrame, Buffered = true, StripParityBit = true,
-                FrameRegex = @"^\((?<status>[^\r\n])[ \t]*(?<weight>[-+]?\d+)[ \t]+(?<extra>[-+]?\d+)[ \t]*$" }
+                FrameRegex = @"^\((?<status>[^\r\n])[ \t]*(?<weight>[-+]?\d+)[ \t]+(?<extra>[-+]?\d+)[ \t]*$" },
+
+            // ตาชั่งส่งบรรทัดแบบ " q      084&<TAB>*E" : หลัง q คือฟิลด์น้ำหนักกว้าง 7 ตัวชิดขวา (เติมช่องว่างด้านหน้า)
+            // ตามด้วยอักขระอื่นที่อาจเป็นตัวเลขติดกันได้ (เช่น " q     502!<8*" = 50, " q      084&" = 0)
+            // จึงต้องตัดที่ 7 ตัวพอดี ห้ามอ่านตัวเลขต่อเนื่อง; ParseLineFrame ตัดช่องว่างและตรวจว่าเป็นตัวเลขล้วนก่อนรับ
+            // หน้าจอตาชั่งแสดงขั้นละ 10 แต่ค่าที่ส่งมาละเอียดกว่า (" q     95%2." หน้าจอ = 90) จึงปัดลงเป็นขั้นละ 10
+            new HandlerInfo { Key = "Q_FIXED7", DisplayName = "21. q + ฟิลด์น้ำหนักกว้าง 7 ตัวชิดขวา ปัดลงขั้นละ 10 (อ่านทีละบรรทัด)",
+                SourceBranch = "-", Mode = ParseMode.LineFrame, Buffered = true, RoundDownStep = 10,
+                FrameRegex = @"^[^q\r\n]{0,3}q(?<weight>[ \-0-9]{7})" }
         };
 
         private static readonly string ConfigPath =
@@ -505,11 +514,21 @@ namespace SerialPortListener
                 Match m = re.Match(line);
                 if (m.Success)
                 {
-                    string w = m.Groups["weight"].Value;
+                    // รูปแบบ 21 ฟิลด์ความกว้างคงที่มีช่องว่างนำหน้า ตัดออก แล้วต้องเหลือตัวเลขล้วน ไม่งั้นถือว่าบรรทัดเพี้ยน
+                    string w = m.Groups["weight"].Value.Trim(' ');
+                    if (!Regex.IsMatch(w, @"^[-+]?\d+$"))
+                    {
+                        end = (start > 0) ? start - 1 : -1;
+                        continue;
+                    }
                     bool neg = w.StartsWith("-");
                     string digits = w.TrimStart('+', '-').TrimStart('0');
                     if (digits.Length == 0)
                         digits = "0";
+                    // รูปแบบ 21: ตาชั่งแสดงขั้นละ 10 แต่ส่งค่าละเอียดกว่ามา (ส่ง 95 หน้าจอแสดง 90) ปัดลงให้ตรงหน้าจอ
+                    long val;
+                    if (h.RoundDownStep > 1 && long.TryParse(digits, out val))
+                        digits = (val - val % h.RoundDownStep).ToString();
                     r.IsNegative = neg && digits != "0";
                     r.Text = r.IsNegative ? "-" + digits : digits;
                     r.HasValue = true;
