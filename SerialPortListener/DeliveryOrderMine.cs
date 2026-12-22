@@ -30,6 +30,8 @@ namespace SerialPortListener
     //  อื่น ๆ                 | saleName / note / status  | DeliveryOrder.sale_name / note / status | delivery_order.sale_name / note / status
     //  ประเภทการส่ง           | deliveryType              | (ไม่เก็บ)                               | delivery_order.delivery_type
     //  การจ่าย                | creditType ("cash" = เงินสด, "credit-day" = เงินเชื่อ) | DeliveryOrder.credit_type | delivery_order.credit_type
+    //  ใบสั่งขาย             | saleNo / saleItemId / saleQty | DeliveryOrder.sale_order_item -> SaleOrderItem | delivery_order.sale_no / sale_item_id / sale_qty
+    //                       |                           |                                        | (local เก็บไว้ส่งต่อขึ้น Django เท่านั้น ห้ามใช้รวมยอดในเครื่อง)
     // --------------------------------------------------------------------------------------------------
     // k2m ส่ง DO ของทุกเหมืองที่ใช้บริษัทที่ออกใบสั่งขายเดียวกันมาพร้อมกัน ตาชั่งต้องเก็บ/แสดงเฉพาะเหมืองของตัวเอง
     // ฝั่ง Django ดูตารางเดียวกันเหนือ insertDeliveryFromApiK2M() ใน weightapp/views.py
@@ -80,7 +82,7 @@ namespace SerialPortListener
             }
         }
 
-        // local DB เดิมไม่มีคอลัมน์ comp_code / credit_type ใน delivery_order: เพิ่มให้เองครั้งแรกที่ใช้
+        // local DB เดิมไม่มีคอลัมน์ comp_code / credit_type / sale_* ใน delivery_order: เพิ่มให้เองครั้งแรกที่ใช้
         public static void EnsureCompCodeColumn(Datalayer dl)
         {
             if (compCodeColumnReady)
@@ -93,6 +95,10 @@ namespace SerialPortListener
                 EnsureColumn(dl, "comp_code", "varchar(20)");
                 // credit_type = k2m creditType ("cash" = เงินสด, "credit-day" = เงินเชื่อ) ใช้ติ๊ก "จ่าย" ที่ MainForm
                 EnsureColumn(dl, "credit_type", "varchar(20)");
+                // ใบสั่งขายของ k2m : รับจาก k2m แล้วส่งต่อขึ้น Django พร้อมรายการชั่ง (UCWeightDelivery)
+                EnsureColumn(dl, "sale_no", "varchar(50)");
+                EnsureColumn(dl, "sale_item_id", "varchar(50)");
+                EnsureColumn(dl, "sale_qty", "numeric(10,3)");
                 compCodeColumnReady = true;
             }
             finally

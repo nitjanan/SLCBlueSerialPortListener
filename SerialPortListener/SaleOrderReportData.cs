@@ -1,0 +1,114 @@
+using System;
+using System.Collections.Generic;
+using System.Data;
+using System.Globalization;
+
+namespace SerialPortListener
+{
+    // item ของใบสั่งขายจาก Django GET /saleorder/summary/api/by/comp/ ; ชื่อ property = ชื่อ key ใน JSON
+    // weighed / remaining / waiting คำนวณที่ Django ที่เดียว (weightapp/sale_order.py) ตาชั่งห้ามรวมเอง
+    // เพราะ local DB มีเฉพาะใบส่งของของวันที่เคยดึงและของเหมืองตัวเอง
+    public class SaleOrderReportItem
+    {
+        public int id { get; set; }
+        public string sale_no { get; set; }
+        public string sale_item_id { get; set; }
+        public string customer_code { get; set; }
+        public string customer_name { get; set; }
+        public string product_code { get; set; }
+        public string product_name { get; set; }
+        public string unit_name { get; set; }
+        public decimal? sale_qty { get; set; }
+        public decimal weighed { get; set; }
+        public decimal? remaining { get; set; }
+        public int waiting { get; set; }
+        public List<SaleOrderReportDo> orders { get; set; }
+    }
+
+    // ใบส่งของใน item
+    public class SaleOrderReportDo
+    {
+        public string doc_no { get; set; }
+        public string delivery_date { get; set; }
+        public string comp_code { get; set; }
+        public decimal? qty { get; set; }
+        public decimal weighed { get; set; }
+        public string status { get; set; }
+    }
+
+    public static class SaleOrderReportData
+    {
+        private const decimal MaxQty = 10000000m; // delivery_order.sale_qty = numeric(10,3)
+
+        // 1 แถวต่อใบส่งของ ; ค่าระดับ item ซ้ำทุกแถว รายงานจึงต้องใช้ First() ไม่ใช่ Sum()
+        public static DataTable ToTable(IEnumerable<SaleOrderReportItem> items)
+        {
+            var table = new DataTable("SaleOrderDataSet");
+            table.Columns.Add("item_id", typeof(int));
+            table.Columns.Add("sale_no", typeof(string));
+            table.Columns.Add("customer_name", typeof(string));
+            table.Columns.Add("product_name", typeof(string));
+            table.Columns.Add("unit_name", typeof(string));
+            table.Columns.Add("sale_qty", typeof(decimal));
+            table.Columns.Add("weighed", typeof(decimal));
+            table.Columns.Add("remaining", typeof(decimal));
+            table.Columns.Add("waiting", typeof(int));
+            table.Columns.Add("do_no", typeof(string));
+            table.Columns.Add("do_date", typeof(string));
+            table.Columns.Add("do_comp", typeof(string));
+            table.Columns.Add("do_qty", typeof(decimal));
+            table.Columns.Add("do_weighed", typeof(decimal));
+            table.Columns.Add("do_status", typeof(string));
+
+            foreach (SaleOrderReportItem item in items)
+            {
+                if (item.orders == null || item.orders.Count == 0)
+                {
+                    AddRow(table, item, null);
+                    continue;
+                }
+                foreach (SaleOrderReportDo order in item.orders)
+                    AddRow(table, item, order);
+            }
+            return table;
+        }
+
+        private static void AddRow(DataTable table, SaleOrderReportItem item, SaleOrderReportDo order)
+        {
+            table.Rows.Add(
+                item.id, item.sale_no, item.customer_name, item.product_name, item.unit_name,
+                Db(item.sale_qty), item.weighed, Db(item.remaining), item.waiting,
+                order == null ? DBNull.Value : (object)order.doc_no,
+                order == null ? DBNull.Value : (object)ShowDate(order.delivery_date),
+                order == null ? DBNull.Value : (object)order.comp_code,
+                order == null ? DBNull.Value : Db(order.qty),
+                order == null ? DBNull.Value : (object)order.weighed,
+                order == null ? DBNull.Value : (object)order.status);
+        }
+
+        private static object Db(decimal? value)
+        {
+            return value.HasValue ? (object)value.Value : DBNull.Value;
+        }
+
+        // "2026-12-04" -> "04/12/2026" ; รูปแบบอื่นแสดงตามที่ได้มา
+        private static string ShowDate(string iso)
+        {
+            DateTime date;
+            return DateTime.TryParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date)
+                ? date.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
+                : iso;
+        }
+
+        // k2m saleQty (ตัวเลขหรือข้อความ) ; ว่าง / ไม่ใช่ตัวเลข / เกินขนาดคอลัมน์ คืน null ไม่ให้การดึงใบส่งของหยุด
+        public static decimal? ParseSaleQty(object value)
+        {
+            decimal qty;
+            if (!decimal.TryParse(Convert.ToString(value, CultureInfo.InvariantCulture), NumberStyles.Float,
+                    CultureInfo.InvariantCulture, out qty))
+                return null;
+            qty = Math.Round(qty, 3);
+            return Math.Abs(qty) < MaxQty ? qty : (decimal?)null;
+        }
+    }
+}

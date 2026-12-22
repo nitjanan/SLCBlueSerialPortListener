@@ -175,6 +175,10 @@ namespace SerialPortListener
             public string status { get; set; }
             // "cash" = เงินสด, "credit-day" = เงินเชื่อ
             public string creditType { get; set; }
+            // ใบสั่งขาย : saleItemId = id ของแถวหิน (ใบเดียวมีหินชนิดเดียวกันได้หลายแถว) k2m แก้ค่าไม่ได้หลังออกใบส่งของ
+            public string saleNo { get; set; }
+            public string saleItemId { get; set; }
+            public object saleQty { get; set; }
         }
 
 
@@ -3535,13 +3539,17 @@ namespace SerialPortListener
                     string status = "";
                     double qty = 0;
                     string credit_type = "";
+                    // ใบที่ดึงมาก่อนอัปเดตไม่มีข้อมูลใบสั่งขาย : ส่งค่าว่าง Django จะคงการผูกเดิมไว้
+                    string sale_no = "", sale_item_id = "";
+                    decimal? sale_qty = null;
+                    string product_code = "", product_name = "", customer_code = "", customer_name = "";
 
-                    // ต้องมีคอลัมน์ credit_type ก่อน SELECT ไม่งั้น query error แล้วค่าอื่นหายหมด
+                    // ต้องมีคอลัมน์ credit_type / sale_* ก่อน SELECT ไม่งั้น query error แล้วค่าอื่นหายหมด
                     DeliveryOrderMine.EnsureCompCodeColumn(dl);
 
                     using (OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand())
                     {
-                        pgCommand.CommandText = "SELECT doc_no, delivery_date, unit_name, car_company, car_customer, status, qty, credit_type FROM delivery_order where do_id = ?";
+                        pgCommand.CommandText = "SELECT doc_no, delivery_date, unit_name, car_company, car_customer, status, qty, credit_type, sale_no, sale_item_id, sale_qty, product_code, product_name, customer_code, customer_name FROM delivery_order where do_id = ?";
                         pgCommand.Parameters.AddWithValue("?", do_id);
                         try
                         {
@@ -3560,6 +3568,14 @@ namespace SerialPortListener
                                     status = reader["status"] != DBNull.Value ? reader["status"].ToString() : "";
                                     double.TryParse(reader["qty"] != DBNull.Value ? reader["qty"].ToString() : "0", out qty);
                                     credit_type = reader["credit_type"] != DBNull.Value ? reader["credit_type"].ToString().Trim() : "";
+                                    // DBNull.ToString() = ""
+                                    sale_no = reader["sale_no"].ToString();
+                                    sale_item_id = reader["sale_item_id"].ToString();
+                                    sale_qty = reader["sale_qty"] != DBNull.Value ? Convert.ToDecimal(reader["sale_qty"]) : (decimal?)null;
+                                    product_code = reader["product_code"].ToString();
+                                    product_name = reader["product_name"].ToString();
+                                    customer_code = reader["customer_code"].ToString();
+                                    customer_name = reader["customer_name"].ToString();
                                 }
                             }
                         }
@@ -3621,7 +3637,16 @@ namespace SerialPortListener
                         qty = qty,
 
                         // k2m creditType ("cash" = เงินสด, "credit-day" = เงินเชื่อ) ให้ web app ติ๊ก "จ่าย" ได้ระหว่างวัน
-                        credit_type = credit_type
+                        credit_type = credit_type,
+
+                        // ให้ web app สร้าง/ผูก item ของใบสั่งขาย ได้ระหว่างวัน
+                        sale_no = sale_no,
+                        sale_item_id = sale_item_id,
+                        sale_qty = sale_qty,
+                        product_code = product_code,
+                        product_name = product_name,
+                        customer_code = customer_code,
+                        customer_name = customer_name
                     };
 
                     string apiJson =
@@ -6920,13 +6945,17 @@ namespace SerialPortListener
                                 customer_code, customer_name, customer_address,
                                 product_code, product_name, qty, unit_name,
                                 sale_name, note, status, site_id, site_name,
-                                comp_code, credit_type
+                                comp_code, credit_type,
+                                sale_no, sale_item_id, sale_qty
                             )
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             ON CONFLICT (doc_no) DO UPDATE SET
                                 status = EXCLUDED.status,
                                 comp_code = EXCLUDED.comp_code,
                                 credit_type      = COALESCE(NULLIF(EXCLUDED.credit_type, ''), delivery_order.credit_type),
+                                sale_no          = COALESCE(NULLIF(EXCLUDED.sale_no, ''), delivery_order.sale_no),
+                                sale_item_id     = COALESCE(NULLIF(EXCLUDED.sale_item_id, ''), delivery_order.sale_item_id),
+                                sale_qty         = COALESCE(EXCLUDED.sale_qty, delivery_order.sale_qty),
                                 -- DO อาจถูกสร้างก่อนจาก summary API (รายงานตามใบส่งสินค้า) ซึ่งข้อมูลไม่ครบ
                                 -- ให้เติม/แก้รายละเอียดจาก API ต้นทาง แต่ไม่ทับด้วยค่าว่าง และไม่แตะยอด *_rem / *_tot
                                 customer_code    = COALESCE(NULLIF(EXCLUDED.customer_code, ''), delivery_order.customer_code),
@@ -7016,6 +7045,11 @@ namespace SerialPortListener
                             cmd.Parameters.AddWithValue("", item.siteName ?? "");
                             cmd.Parameters.AddWithValue("", ownMine); // comp_code = k2m mine_code (ผ่านการกรองแล้วว่าเป็นเหมืองตัวเอง)
                             cmd.Parameters.AddWithValue("", (item.creditType ?? "").Trim()); // credit_type
+                            cmd.Parameters.AddWithValue("", (item.saleNo ?? "").Trim());
+                            cmd.Parameters.AddWithValue("", (item.saleItemId ?? "").Trim());
+                            decimal? saleQty = SaleOrderReportData.ParseSaleQty(item.saleQty);
+                            cmd.Parameters.Add("", OdbcType.Numeric).Value =
+                                saleQty.HasValue ? (object)saleQty.Value : DBNull.Value;
 
                             // param สำหรับ WHERE NOT EXISTS
 

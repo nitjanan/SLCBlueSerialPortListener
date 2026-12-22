@@ -1861,6 +1861,54 @@ namespace SerialPortListener
             fp.ShowDialog();
         }
 
+        // ยอดตามใบสั่งขาย : ใช้ยอดจาก web app เท่านั้น ต่อไม่ได้ต้องไม่เปิดรายงาน
+        // เพราะ local DB มีใบส่งของไม่ครบ รวมยอดเองจะขาด
+        private async void btPrintSaleOrder_Click(object sender, EventArgs e)
+        {
+            if (dtFromDO.Value.Date > dtToDO.Value.Date)
+            {
+                MessageBox.Show("วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด", "แจ้งเตือน",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // จำค่าที่ใช้ค้นไว้ ผู้ใช้อาจเปลี่ยนวันที่ระหว่างรอเว็บ
+            string dateFrom = dtFromDO.Text, dateTo = dtToDO.Text;
+            btPrintSaleOrder.Enabled = false;
+            try
+            {
+                List<SaleOrderReportItem> items;
+                try
+                {
+                    items = await SaleOrderReportApi.FetchAsync(
+                        dl, dtFromDO.Value, dtToDO.Value, tbDOCutomerId.Text, tbDOSaleNo.Text);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("ไม่สามารถดึงยอดใบสั่งขายจากเว็บได้ จึงไม่เปิดรายงาน\r\n\r\n" + ex.Message, "แจ้งเตือน",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                if (items.Count == 0)
+                {
+                    MessageBox.Show("ไม่พบใบสั่งขายในช่วงวันที่นี้", "แจ้งเตือน",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                WeightTempReport.DateFrom = dateFrom;
+                WeightTempReport.DateTo = dateTo;
+                var rds = new Microsoft.Reporting.WinForms.ReportDataSource("SaleOrderDataSet", SaleOrderReportData.ToTable(items));
+                using (var fp = new FPrintSaleOrder(rds))
+                    fp.ShowDialog();
+            }
+            finally
+            {
+                btPrintSaleOrder.Enabled = true;
+            }
+        }
+
         // Ported from KRABI_STP_2026's btPrintLine_Click - "รายงานตามประเภทสาย" (by line-type
         // report). Parameterized (the original concatenated user-supplied values into SQL text).
         private void btPrintLine_Click(object sender, EventArgs e)

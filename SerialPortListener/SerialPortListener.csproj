@@ -372,6 +372,12 @@
     <Compile Include="FPrintTransportReport.Designer.cs">
       <DependentUpon>FPrintTransportReport.cs</DependentUpon>
     </Compile>
+    <Compile Include="FPrintSaleOrder.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FPrintSaleOrder.Designer.cs">
+      <DependentUpon>FPrintSaleOrder.cs</DependentUpon>
+    </Compile>
     <Compile Include="FPrintWeightDelivery.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -491,6 +497,8 @@
     <Compile Include="Weight.cs" />
     <Compile Include="WeightDeliverySync.cs" />
     <Compile Include="WebAppApi.cs" />
+    <Compile Include="SaleOrderReportData.cs" />
+    <Compile Include="SaleOrderReportApi.cs" />
     <Compile Include="UserScaleSync.cs" />
     <Compile Include="WeightMirrorSync.cs" />
     <Compile Include="WeightMirrorRestore.cs" />
@@ -572,6 +580,9 @@
     <EmbeddedResource Include="FPrintTransportReport.resx">
       <DependentUpon>FPrintTransportReport.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="FPrintSaleOrder.resx">
+      <DependentUpon>FPrintSaleOrder.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="FPrintWeightDelivery.resx">
       <DependentUpon>FPrintWeightDelivery.cs</DependentUpon>
     </EmbeddedResource>
@@ -646,6 +657,7 @@
       <DependentUpon>FPrintVRock.cs</DependentUpon>
     </EmbeddedResource>
     <EmbeddedResource Include="WeightDeliveryReport.rdlc" />
+    <EmbeddedResource Include="SaleOrderReport.rdlc" />
     <EmbeddedResource Include="CarryReport.rdlc" />
     <EmbeddedResource Include="CustomerCompanyReport.rdlc" />
     <EmbeddedResource Include="CustomerCompanyReport2.rdlc" />

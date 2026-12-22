@@ -25,6 +25,8 @@
       <HintPath>..\packages\MSTest.TestFramework.2.2.10\lib\net45\Microsoft.VisualStudio.TestPlatform.TestFramework.Extensions.dll</HintPath>
     </Reference>
     <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Xml" />
     <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
@@ -42,6 +44,10 @@
     <Compile Include="LineTypeTotalsTests.cs" />
     <Compile Include="..\SerialPortListener\LineTypeTotals.cs">
       <Link>LineTypeTotals.cs</Link>
+    </Compile>
+    <Compile Include="SaleOrderReportDataTests.cs" />
+    <Compile Include="..\SerialPortListener\SaleOrderReportData.cs">
+      <Link>SaleOrderReportData.cs</Link>
     </Compile>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

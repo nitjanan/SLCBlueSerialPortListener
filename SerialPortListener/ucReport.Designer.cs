@@ -266,6 +266,9 @@
             this.dtToDO = new System.Windows.Forms.DateTimePicker();
             this.dtFromDO = new System.Windows.Forms.DateTimePicker();
             this.btPrintDO = new System.Windows.Forms.Button();
+            this.lbDOSaleNo = new System.Windows.Forms.Label();
+            this.tbDOSaleNo = new System.Windows.Forms.TextBox();
+            this.btPrintSaleOrder = new System.Windows.Forms.Button();
             this.tabPage18 = new System.Windows.Forms.TabPage();
             this.label61 = new System.Windows.Forms.Label();
             this.cbbLineSite = new System.Windows.Forms.ComboBox();
@@ -2742,6 +2745,9 @@
             this.tabPage17.Controls.Add(this.dtToDO);
             this.tabPage17.Controls.Add(this.dtFromDO);
             this.tabPage17.Controls.Add(this.btPrintDO);
+            this.tabPage17.Controls.Add(this.lbDOSaleNo);
+            this.tabPage17.Controls.Add(this.tbDOSaleNo);
+            this.tabPage17.Controls.Add(this.btPrintSaleOrder);
             this.tabPage17.Location = new System.Drawing.Point(4, 26);
             this.tabPage17.Name = "tabPage17";
             this.tabPage17.Padding = new System.Windows.Forms.Padding(3);
@@ -2842,6 +2848,39 @@
             this.btPrintDO.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             this.btPrintDO.UseVisualStyleBackColor = true;
             this.btPrintDO.Click += new System.EventHandler(this.btPrintDO_Click);
+            // 
+            // lbDOSaleNo
+            // 
+            this.lbDOSaleNo.AutoSize = true;
+            this.lbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbDOSaleNo.Location = new System.Drawing.Point(131, 149);
+            this.lbDOSaleNo.Name = "lbDOSaleNo";
+            this.lbDOSaleNo.Size = new System.Drawing.Size(76, 21);
+            this.lbDOSaleNo.TabIndex = 30;
+            this.lbDOSaleNo.Text = "ใบสั่งขาย:";
+            // 
+            // tbDOSaleNo
+            // 
+            this.tbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.tbDOSaleNo.Location = new System.Drawing.Point(218, 146);
+            this.tbDOSaleNo.Name = "tbDOSaleNo";
+            this.tbDOSaleNo.Size = new System.Drawing.Size(346, 27);
+            this.tbDOSaleNo.TabIndex = 31;
+            // 
+            // btPrintSaleOrder
+            // 
+            this.btPrintSaleOrder.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btPrintSaleOrder.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btPrintSaleOrder.Image = global::SerialPortListener.Properties.Resources.print_32px;
+            this.btPrintSaleOrder.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btPrintSaleOrder.Location = new System.Drawing.Point(430, 219);
+            this.btPrintSaleOrder.Name = "btPrintSaleOrder";
+            this.btPrintSaleOrder.Size = new System.Drawing.Size(190, 36);
+            this.btPrintSaleOrder.TabIndex = 32;
+            this.btPrintSaleOrder.Text = "พิมพ์ตามใบสั่งขาย";
+            this.btPrintSaleOrder.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btPrintSaleOrder.UseVisualStyleBackColor = true;
+            this.btPrintSaleOrder.Click += new System.EventHandler(this.btPrintSaleOrder_Click);
             // 
             // tabPage18
             // 
@@ -3482,6 +3521,9 @@
         private System.Windows.Forms.DateTimePicker dtToDO;
         private System.Windows.Forms.DateTimePicker dtFromDO;
         private System.Windows.Forms.Button btPrintDO;
+        private System.Windows.Forms.Label lbDOSaleNo;
+        private System.Windows.Forms.TextBox tbDOSaleNo;
+        private System.Windows.Forms.Button btPrintSaleOrder;
         private System.Windows.Forms.TabPage tabPage18;
         private System.Windows.Forms.Label label61;
         private System.Windows.Forms.ComboBox cbbLineSite;
