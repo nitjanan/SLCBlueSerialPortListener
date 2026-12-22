@@ -407,6 +407,7 @@ namespace SerialPortListener
             string token = await WeightMirrorSync.GetTokenAsync(cfg);
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            WeightMirrorSync.ApplyUserAgent(request, cfg);
             return await WeightMirrorSync.Client.SendAsync(request);
         }
 
