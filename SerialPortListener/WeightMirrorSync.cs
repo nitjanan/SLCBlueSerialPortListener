@@ -64,7 +64,49 @@ namespace SerialPortListener
         private const int LockKey1 = 7301;
         private const int LockKey2 = 1;
 
-        internal static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        // WAF รุ่นใหม่มักมองว่า request ที่ไม่มี User-Agent เป็นบอท จึงใส่ทุก request
+        // รูปแบบ : SLC-Scale/<เวอร์ชันโปรแกรม> (<ชื่อโปรแกรม>; <รหัสตาชั่ง>)  เช่น SLC-Scale/72.0.30 (SerialPortListenerM; W1V)
+        // ผู้ดูแล WAF ใช้เขียนกฎยกเว้นได้ และดู log แล้วรู้ว่ามาจากตาชั่งไหน
+        private static readonly string AppVersion = SafeToken(typeof(WeightMirrorSync).Assembly.GetName().Version?.ToString(), "0");
+        private static readonly string AppProduct = SafeToken(
+            (Attribute.GetCustomAttribute(typeof(WeightMirrorSync).Assembly, typeof(System.Reflection.AssemblyProductAttribute))
+                as System.Reflection.AssemblyProductAttribute)?.Product, "SerialPortListener");
+
+        internal static readonly HttpClient Client = CreateClient();   // ต้องอยู่หลัง AppVersion/AppProduct (static เริ่มตามลำดับ)
+
+        private static HttpClient CreateClient()
+        {
+            var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+            AddUserAgent(client);
+            return client;
+        }
+
+        // ใส่ User-Agent (ไม่มีรหัสตาชั่ง) ให้ HttpClient อื่นที่คุยกับ web app เดียวกัน เช่น WebAppApi
+        internal static void AddUserAgent(HttpClient client)
+        {
+            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("SLC-Scale", AppVersion));
+            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("(" + AppProduct + ")"));
+        }
+
+        // ใส่ User-Agent พร้อมรหัสตาชั่งลงใน request (แทนค่าเริ่มต้นของ Client ที่ไม่มีรหัสตาชั่ง)
+        internal static void ApplyUserAgent(HttpRequestMessage request, ApiConfig cfg)
+        {
+            string station = SafeToken(cfg?.StationCode, "");
+            request.Headers.UserAgent.Clear();
+            request.Headers.UserAgent.Add(new ProductInfoHeaderValue("SLC-Scale", AppVersion));
+            request.Headers.UserAgent.Add(new ProductInfoHeaderValue(
+                "(" + AppProduct + (station.Length > 0 ? "; " + station : "") + ")"));
+        }
+
+        // เหลือเฉพาะตัวอักษรที่ใส่ใน header ได้แน่นอน (รหัสตาชั่ง/ชื่อโปรแกรมมาจากฐานและ assembly)
+        private static string SafeToken(string s, string fallback)
+        {
+            string t = Regex.Replace(s ?? "", @"[^A-Za-z0-9._\-]", "");
+            if (t.Length > 40)
+                t = t.Substring(0, 40);
+            return t.Length > 0 ? t : fallback;
+        }
+
         private static readonly object TimerLock = new object();
         private static readonly Random Rnd = new Random();
         private static Timer _timer;
@@ -751,6 +793,7 @@ namespace SerialPortListener
             string token = await GetTokenAsync(cfg);
             var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            ApplyUserAgent(request, cfg);
             HttpResponseMessage response = await Client.SendAsync(request);
             if (response.StatusCode == HttpStatusCode.Unauthorized && retryOnUnauthorized)
             {
@@ -766,6 +809,7 @@ namespace SerialPortListener
 
             var request = new HttpRequestMessage(HttpMethod.Post, cfg.BaseUrl + MirrorEndpoint);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            ApplyUserAgent(request, cfg);
             ByteArrayContent content = new ByteArrayContent(_useGzip ? Gzip(json) : json);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
             if (_useGzip)
@@ -809,8 +853,12 @@ namespace SerialPortListener
                 return _token;
 
             string loginJson = JsonConvert.SerializeObject(new { username = cfg.Username, password = cfg.Password });
-            HttpResponseMessage response = await Client.PostAsync(cfg.BaseUrl + "/jwt/create/",
-                new StringContent(loginJson, Encoding.UTF8, "application/json"));
+            var loginRequest = new HttpRequestMessage(HttpMethod.Post, cfg.BaseUrl + "/jwt/create/")
+            {
+                Content = new StringContent(loginJson, Encoding.UTF8, "application/json")
+            };
+            ApplyUserAgent(loginRequest, cfg);
+            HttpResponseMessage response = await Client.SendAsync(loginRequest);
             if (!response.IsSuccessStatusCode)
             {
                 // รหัสผิด (Django ตอบ 401) นับเป็น 401 : หยุด 1 ชม. ไม่ login รัวๆ
