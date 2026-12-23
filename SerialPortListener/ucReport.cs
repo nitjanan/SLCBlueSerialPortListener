@@ -2041,40 +2041,53 @@ namespace SerialPortListener
 
         // ใบสั่งขายทั้งหมดจากใบส่งของที่เก็บในเครื่อง ใบใหม่อยู่บน
         private List<string> saleOrderChoices = new List<string>();
+        private bool saleNoFillTried;
 
         // อ่านใหม่ทุกครั้งที่เข้าช่อง เพราะระหว่างวันมีใบส่งของเพิ่ม
-        private void cbbDOSaleNo_Enter(object sender, EventArgs e)
+        private async void cbbDOSaleNo_Enter(object sender, EventArgs e)
         {
-            var choices = new List<string>();
+            loadSaleOrderChoices();
+            if (saleNoFillTried)
+                return;
+
+            // ครั้งแรกที่เข้าช่องหลังเปิดโปรแกรม : เติมเลขให้ใบเก่าที่ยังไม่มี
+            saleNoFillTried = true;
             try
             {
-                DeliveryOrderMine.EnsureCompCodeColumn(dl);
-                dl.connect();
-                using (OdbcCommand cmd = dl.sqlConn().CreateCommand())
-                {
-                    cmd.CommandText = "SELECT sale_no, MAX(customer_name) AS customer_name FROM public.delivery_order " +
-                        "WHERE COALESCE(sale_no, '') <> '' GROUP BY sale_no ORDER BY sale_no DESC";
-                    using (OdbcDataReader reader = cmd.ExecuteReader())
-                        while (reader.Read())
-                            choices.Add(SaleOrderReportData.SaleOrderChoice(
-                                reader["sale_no"].ToString(), reader["customer_name"].ToString()));
-                }
+                if (await SaleOrderLocal.FillFromWebAsync() == 0 || IsDisposed)
+                    return;
+                loadSaleOrderChoices();
+                // ผู้ใช้พิมพ์ค้างไว้ระหว่างรอ : แสดงรายการที่ตรงให้เลย
+                if (cbbDOSaleNo.Focused && cbbDOSaleNo.Text != "")
+                    cbbDOSaleNo_TextUpdate(cbbDOSaleNo, EventArgs.Empty);
+            }
+            catch (Exception ex)
+            {
+                // ต่อเว็บไม่ได้ : ใช้รายการเท่าที่มี เข้าช่องครั้งหน้าลองใหม่
+                saleNoFillTried = false;
+                System.Diagnostics.Trace.TraceWarning("cbbDOSaleNo_Enter: " + ex.Message);
+            }
+        }
+
+        private void loadSaleOrderChoices()
+        {
+            try
+            {
+                saleOrderChoices = SaleOrderLocal.LoadChoices(dl);
             }
             catch (Exception ex)
             {
                 // ไม่มีรายการให้เลือกก็ยังพิมพ์เลขเองได้
-                System.Diagnostics.Trace.TraceWarning("cbbDOSaleNo_Enter: " + ex.Message);
-            }
-            finally
-            {
-                dl.close();
+                saleOrderChoices = new List<string>();
+                System.Diagnostics.Trace.TraceWarning("loadSaleOrderChoices: " + ex.Message);
             }
 
-            saleOrderChoices = choices;
             string text = cbbDOSaleNo.Text;
+            int caret = cbbDOSaleNo.SelectionStart;
             cbbDOSaleNo.Items.Clear();
-            cbbDOSaleNo.Items.AddRange(choices.ToArray());
+            cbbDOSaleNo.Items.AddRange(saleOrderChoices.ToArray());
             cbbDOSaleNo.Text = text;
+            cbbDOSaleNo.SelectionStart = caret;
         }
 
         private void cbbDOSaleNo_TextUpdate(object sender, EventArgs e)
