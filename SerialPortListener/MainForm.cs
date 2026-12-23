@@ -5323,7 +5323,8 @@ namespace SerialPortListener
             {
                 if (!connected)
                     return;
-                fillCarTeamCombo();
+                if (!fillCarTeamCombo())
+                    cbbCarTeam.Text = ""; // ไม่ให้ทีมของรถคันก่อนค้าง
                 findLastCityAndTransport();
             }
             finally
@@ -5983,8 +5984,10 @@ namespace SerialPortListener
             dl.close();
         }
 
-        private void fillCarTeamCombo()
+        // คืน false เมื่อค้นสำเร็จแต่รถไม่มีทีม
+        private bool fillCarTeamCombo()
         {
+            bool noTeam = false;
 
             //ล้างก่อน
             cbbCarTeam.Items.Clear();
@@ -6005,6 +6008,7 @@ namespace SerialPortListener
                     cbbCarTeam.Items.Add(new ComboboxValue(id, des));
                     cbbCarTeam.SelectedIndex = 0;
                 }
+                noTeam = cbbCarTeam.Items.Count == 0;
             }
             catch (Exception)
             {
@@ -6012,6 +6016,7 @@ namespace SerialPortListener
             }
             dl.close();
             cbbCarTeam.Items.Add("");
+            return !noTeam;
         }
 
         private void cbbCustomerName_SelectedIndexChanged(object sender, EventArgs e)
