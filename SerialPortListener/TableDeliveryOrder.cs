@@ -124,10 +124,10 @@ namespace SerialPortListener
             dgvDO.Columns.Add(new DataGridViewTextBoxColumn { Name = "trips", DataPropertyName = "trips" });
             int at = 0;
             setColumn("doc_no", "ใบส่งของ", 150, at++);
-            setColumn("product_name", "หิน", 120, at++);
+            setColumn("product_name", "หิน", 100, at++);
             setColumn("site_name", "หน้างาน", 200, at++);
-            setColumn("qty_rem", "คงเหลือ", 120, at++);
-            setColumn("trips", "เหลือ (เที่ยว)", 185, at++);
+            setColumn("qty_rem", "คงเหลือ", 100, at++);
+            setColumn("trips", "เหลือ (เที่ยว)", 150, at++);
             dgvDO.Columns["site_name"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
             foreach (string name in new[] { "qty_rem", "trips" })
             {
@@ -160,11 +160,11 @@ namespace SerialPortListener
             Controls.Add(pnlDetail);
             dgvDO.SelectionChanged += (s, e) => pnlDetail.Invalidate();
 
-            // เตี้ยกว่าหน้าชั่งเล็กน้อย ; กว้างขึ้นเท่าที่จอมี
+            // เล็กกว่าหน้าชั่งเล็กน้อยทั้งกว้างและสูง
             label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             Size screen = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
-            Size = new Size(Width + Math.Max(0, Math.Min(60, screen.Width - Width)),
+            Size = new Size(Math.Max(1000, Math.Min(mainForm.Width - 40, screen.Width)),
                 Math.Max(Height, Math.Min(mainForm.Height - 40, screen.Height)));
         }
 
