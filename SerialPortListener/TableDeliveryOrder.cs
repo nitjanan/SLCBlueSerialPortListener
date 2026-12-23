@@ -65,8 +65,10 @@ namespace SerialPortListener
         private static readonly Color Line = Color.FromArgb(226, 230, 236);
         private static readonly Color SelectBack = Color.FromArgb(204, 226, 250);
         private static readonly Color DetailBack = Color.FromArgb(244, 246, 249);
-        private const int CustomerWidth = 330, CustomerHeight = 48, OrderRowHeight = 34, DetailHeight = 122, HeaderHeight = 34;
+        private const int CustomerWidth = 330, CustomerHeight = 46, OrderRowHeight = 34, DetailHeight = 122, HeaderHeight = 34;
         private ListBox lstCustomer;
+        private TextBox tbCustomer;
+        private List<OrderCustomer> customers = new List<OrderCustomer>();
         private DetailPanel pnlDetail;
         private Font fontGrid, fontBold, fontSmall;
         private DataTable ordersShown;
@@ -141,11 +143,17 @@ namespace SerialPortListener
                 BorderStyle = BorderStyle.FixedSingle,
                 BackColor = Color.White,
                 Font = fontGrid,
-                TabIndex = 0,
             };
             lstCustomer.DrawItem += lstCustomer_DrawItem;
             lstCustomer.SelectedIndexChanged += (s, e) => showCustomerOrders(null);
             Controls.Add(lstCustomer);
+
+            tbCustomer = new TextBox { Font = fontGrid };
+            tbCustomer.HandleCreated += (s, e) => SendMessage(tbCustomer.Handle, 0x1501, (IntPtr)1, "ค้นหาลูกค้า (ชื่อ / รหัส)"); // EM_SETCUEBANNER
+            tbCustomer.TextChanged += (s, e) => showCustomers();
+            tbCustomer.KeyDown += tbCustomer_KeyDown;
+            Controls.Add(tbCustomer);
+            Shown += (s, e) => tbCustomer.Focus(); // เปิดหน้าแล้วพิมพ์ค้นได้เลย
 
             pnlDetail = new DetailPanel { BackColor = DetailBack };
             pnlDetail.Paint += pnlDetail_Paint;
@@ -177,21 +185,47 @@ namespace SerialPortListener
         // กดค้นหาใหม่ : คงลูกค้าและใบที่เลือกไว้ถ้ายังมีอยู่
         private void showOrders(DataTable orders)
         {
+            ordersShown = orders;
+            customers = SaleOrderReportData.CustomersOf(orders);
+            showCustomers();
+        }
+
+        private void showCustomers()
+        {
             DataRowView order = currentOrder();
             string doc = order == null ? null : order["doc_no"].ToString();
             OrderCustomer old = lstCustomer.SelectedItem as OrderCustomer;
 
-            ordersShown = orders;
-            List<OrderCustomer> customers = SaleOrderReportData.CustomersOf(orders);
+            List<OrderCustomer> found = SaleOrderReportData.MatchCustomers(customers, tbCustomer.Text);
             lstCustomer.BeginUpdate();
             lstCustomer.Items.Clear();
-            lstCustomer.Items.AddRange(customers.ToArray());
+            lstCustomer.Items.AddRange(found.ToArray());
+            if (found.Count > 0)
+                lstCustomer.SelectedIndex = Math.Max(0, old == null ? -1 : found.FindIndex(c => c.Key == old.Key));
             lstCustomer.EndUpdate();
-            int index = old == null ? -1 : customers.FindIndex(c => c.Key == old.Key);
-            if (customers.Count > 0)
-                lstCustomer.SelectedIndex = Math.Max(0, index);
             showCustomerOrders(doc);
         }
+
+        // ลูกศรขึ้น/ลง = เลื่อนลูกค้า ; Enter = ไปที่ใบส่งของ ; Esc = ล้างคำค้น
+        private void tbCustomer_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Down || e.KeyCode == Keys.Up)
+            {
+                int index = lstCustomer.SelectedIndex + (e.KeyCode == Keys.Down ? 1 : -1);
+                if (index >= 0 && index < lstCustomer.Items.Count)
+                    lstCustomer.SelectedIndex = index;
+            }
+            else if (e.KeyCode == Keys.Enter)
+                dgvDO.Focus();
+            else if (e.KeyCode == Keys.Escape)
+                tbCustomer.Clear();
+            else
+                return;
+            e.Handled = e.SuppressKeyPress = true;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr handle, int message, IntPtr wParam, string lParam);
 
         private void showCustomerOrders(string selectDoc)
         {
@@ -233,7 +267,7 @@ namespace SerialPortListener
             DataRowView row = currentOrder();
             if (row == null)
             {
-                text(g, "ไม่มีใบส่งของ", fontGrid, Muted, new Rectangle(14, 0, pnlDetail.Width - 28, pnlDetail.Height), false);
+                text(g, customers.Count > 0 ? "ไม่พบลูกค้าที่ค้นหา" : "ไม่มีใบส่งของ", fontGrid, Muted, new Rectangle(14, 0, pnlDetail.Width - 28, pnlDetail.Height), false);
                 return;
             }
 
@@ -378,7 +412,9 @@ namespace SerialPortListener
             }
 
             int right = left + CustomerWidth + 10;
-            lstCustomer.SetBounds(left, y, CustomerWidth, bottom - y);
+            tbCustomer.SetBounds(left, y, CustomerWidth, tbCustomer.Height);
+            int listTop = tbCustomer.Bottom + 6;
+            lstCustomer.SetBounds(left, listTop, CustomerWidth, bottom - listTop);
             dgvDO.SetBounds(right, y, left + width - right, bottom - y - DetailHeight - 8);
             pnlDetail.SetBounds(right, bottom - DetailHeight, dgvDO.Width, DetailHeight);
         }

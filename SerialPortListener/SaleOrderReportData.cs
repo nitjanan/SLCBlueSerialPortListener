@@ -171,6 +171,17 @@ namespace SerialPortListener
                 .ToList();
         }
 
+        // ค้นจากชื่อหรือรหัส (ไม่ต้องพิมพ์ขีด) ; หลายคำต้องพบทุกคำ ; ว่าง = ทั้งหมด
+        public static List<OrderCustomer> MatchCustomers(IEnumerable<OrderCustomer> customers, string text)
+        {
+            string[] words = (text ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            return customers.Where(c =>
+            {
+                string all = c.Name + "\n" + c.Code + "\n" + c.Code.Replace("-", "");
+                return words.All(w => all.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+            }).ToList();
+        }
+
         public static DataView OrdersOf(DataTable orders, OrderCustomer customer)
         {
             return new DataView(orders)

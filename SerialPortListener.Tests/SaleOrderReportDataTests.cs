@@ -245,6 +245,25 @@ namespace SerialPortListener.Tests
         }
 
         [TestMethod]
+        public void MatchCustomers_NameOrCode_AllWords()
+        {
+            var customers = new List<OrderCustomer>
+            {
+                new OrderCustomer { Code = "77-V-001", Name = "บจก. ปูนซิเมนต์ไทย (ทุ่งสง) จำกัด" },
+                new OrderCustomer { Code = "04-V-008", Name = "หจก. พันธ์เจริญธุรกิจ" },
+                new OrderCustomer { Code = "", Name = "Seven" },
+            };
+            Func<string, string> find = text => string.Join(",",
+                SaleOrderReportData.MatchCustomers(customers, text).Select(c => customers.IndexOf(c)));
+            Assert.AreEqual("0,1,2", find("  "));
+            Assert.AreEqual("0", find("ทุ่งสง ปูน"));
+            Assert.AreEqual("1", find("04-v"));
+            Assert.AreEqual("1", find("04v008"));
+            Assert.AreEqual("2", find("sEv"));
+            Assert.AreEqual("", find("ปูน 04"));
+        }
+
+        [TestMethod]
         public void Trips_ShowsOnlyWhatIsLeft()
         {
             CollectionAssert.AreEqual(new[] { "รับเอง 1", "ส่งให้ 6", "รับเอง 2, ส่งให้ 3", "-" },
