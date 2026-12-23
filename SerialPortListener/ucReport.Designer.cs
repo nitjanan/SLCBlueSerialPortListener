@@ -267,7 +267,7 @@
             this.dtFromDO = new System.Windows.Forms.DateTimePicker();
             this.btPrintDO = new System.Windows.Forms.Button();
             this.lbDOSaleNo = new System.Windows.Forms.Label();
-            this.tbDOSaleNo = new System.Windows.Forms.TextBox();
+            this.cbbDOSaleNo = new System.Windows.Forms.ComboBox();
             this.btPrintSaleOrder = new System.Windows.Forms.Button();
             this.tabPage18 = new System.Windows.Forms.TabPage();
             this.label61 = new System.Windows.Forms.Label();
@@ -2746,7 +2746,7 @@
             this.tabPage17.Controls.Add(this.dtFromDO);
             this.tabPage17.Controls.Add(this.btPrintDO);
             this.tabPage17.Controls.Add(this.lbDOSaleNo);
-            this.tabPage17.Controls.Add(this.tbDOSaleNo);
+            this.tabPage17.Controls.Add(this.cbbDOSaleNo);
             this.tabPage17.Controls.Add(this.btPrintSaleOrder);
             this.tabPage17.Location = new System.Drawing.Point(4, 26);
             this.tabPage17.Name = "tabPage17";
@@ -2859,13 +2859,18 @@
             this.lbDOSaleNo.TabIndex = 30;
             this.lbDOSaleNo.Text = "ใบสั่งขาย:";
             // 
-            // tbDOSaleNo
+            // cbbDOSaleNo
             // 
-            this.tbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.tbDOSaleNo.Location = new System.Drawing.Point(218, 146);
-            this.tbDOSaleNo.Name = "tbDOSaleNo";
-            this.tbDOSaleNo.Size = new System.Drawing.Size(346, 27);
-            this.tbDOSaleNo.TabIndex = 31;
+            this.cbbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.cbbDOSaleNo.DropDownHeight = 300;
+            this.cbbDOSaleNo.FormattingEnabled = true;
+            this.cbbDOSaleNo.IntegralHeight = false;
+            this.cbbDOSaleNo.Location = new System.Drawing.Point(218, 146);
+            this.cbbDOSaleNo.Name = "cbbDOSaleNo";
+            this.cbbDOSaleNo.Size = new System.Drawing.Size(346, 29);
+            this.cbbDOSaleNo.TabIndex = 31;
+            this.cbbDOSaleNo.TextUpdate += new System.EventHandler(this.cbbDOSaleNo_TextUpdate);
+            this.cbbDOSaleNo.Enter += new System.EventHandler(this.cbbDOSaleNo_Enter);
             // 
             // btPrintSaleOrder
             // 
@@ -3522,7 +3527,7 @@
         private System.Windows.Forms.DateTimePicker dtFromDO;
         private System.Windows.Forms.Button btPrintDO;
         private System.Windows.Forms.Label lbDOSaleNo;
-        private System.Windows.Forms.TextBox tbDOSaleNo;
+        private System.Windows.Forms.ComboBox cbbDOSaleNo;
         private System.Windows.Forms.Button btPrintSaleOrder;
         private System.Windows.Forms.TabPage tabPage18;
         private System.Windows.Forms.Label label61;

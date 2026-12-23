@@ -96,5 +96,35 @@ namespace SerialPortListener.Tests
             Assert.IsNull(SaleOrderReportData.ParseSaleQty("abc"));
             Assert.IsNull(SaleOrderReportData.ParseSaleQty("10000000")); // numeric(10,3)
         }
+
+        private static readonly string[] Choices =
+        {
+            "SO2612-000186 : บจก. ทรัพย์ทวีคอนกรีต", "SO2611-000178 : บจก. ทักษิณโดโลไมท์", "SO2611-000123"
+        };
+
+        [TestMethod]
+        public void MatchSaleOrders_FindsAnywhereIgnoringCase()
+        {
+            CollectionAssert.AreEqual(new[] { Choices[1], Choices[2] }, SaleOrderReportData.MatchSaleOrders(Choices, "SO2611"));
+            CollectionAssert.AreEqual(new[] { Choices[1], Choices[2] }, SaleOrderReportData.MatchSaleOrders(Choices, "so2611"));
+            CollectionAssert.AreEqual(new[] { Choices[2] }, SaleOrderReportData.MatchSaleOrders(Choices, " 123 "));
+            CollectionAssert.AreEqual(new[] { Choices[1] }, SaleOrderReportData.MatchSaleOrders(Choices, "ทักษิณ"));
+            Assert.AreEqual(0, SaleOrderReportData.MatchSaleOrders(Choices, "ไม่มี").Count);
+        }
+
+        [TestMethod]
+        public void MatchSaleOrders_BlankShowsAll()
+        {
+            CollectionAssert.AreEqual(Choices, SaleOrderReportData.MatchSaleOrders(Choices, " "));
+        }
+
+        [TestMethod]
+        public void SaleNoFromChoice_DropsCustomerName()
+        {
+            Assert.AreEqual("SO2611-000178", SaleOrderReportData.SaleNoFromChoice(Choices[1]));
+            Assert.AreEqual("SO2611-000123", SaleOrderReportData.SaleNoFromChoice(" SO2611-000123 "));
+            Assert.AreEqual("000123", SaleOrderReportData.SaleNoFromChoice("000123"));
+            Assert.AreEqual("", SaleOrderReportData.SaleNoFromChoice(null));
+        }
     }
 }

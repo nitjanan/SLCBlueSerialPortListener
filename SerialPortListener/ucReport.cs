@@ -1881,7 +1881,8 @@ namespace SerialPortListener
                 try
                 {
                     items = await SaleOrderReportApi.FetchAsync(
-                        dl, dtFromDO.Value, dtToDO.Value, tbDOCutomerId.Text, tbDOSaleNo.Text);
+                        dl, dtFromDO.Value, dtToDO.Value, tbDOCutomerId.Text,
+                        SaleOrderReportData.SaleNoFromChoice(cbbDOSaleNo.Text));
                 }
                 catch (Exception ex)
                 {
@@ -2037,6 +2038,63 @@ namespace SerialPortListener
         {
             setSearchAnywhereToCombobox(cbbDOCutomerName, listOriginalDOReport, listNewDOReport);
         }
+
+        // ใบสั่งขายทั้งหมดจากใบส่งของที่เก็บในเครื่อง ใบใหม่อยู่บน
+        private List<string> saleOrderChoices = new List<string>();
+
+        // อ่านใหม่ทุกครั้งที่เข้าช่อง เพราะระหว่างวันมีใบส่งของเพิ่ม
+        private void cbbDOSaleNo_Enter(object sender, EventArgs e)
+        {
+            var choices = new List<string>();
+            try
+            {
+                DeliveryOrderMine.EnsureCompCodeColumn(dl);
+                dl.connect();
+                using (OdbcCommand cmd = dl.sqlConn().CreateCommand())
+                {
+                    cmd.CommandText = "SELECT sale_no, MAX(customer_name) AS customer_name FROM public.delivery_order " +
+                        "WHERE COALESCE(sale_no, '') <> '' GROUP BY sale_no ORDER BY sale_no DESC";
+                    using (OdbcDataReader reader = cmd.ExecuteReader())
+                        while (reader.Read())
+                            choices.Add(SaleOrderReportData.SaleOrderChoice(
+                                reader["sale_no"].ToString(), reader["customer_name"].ToString()));
+                }
+            }
+            catch (Exception ex)
+            {
+                // ไม่มีรายการให้เลือกก็ยังพิมพ์เลขเองได้
+                System.Diagnostics.Trace.TraceWarning("cbbDOSaleNo_Enter: " + ex.Message);
+            }
+            finally
+            {
+                dl.close();
+            }
+
+            saleOrderChoices = choices;
+            string text = cbbDOSaleNo.Text;
+            cbbDOSaleNo.Items.Clear();
+            cbbDOSaleNo.Items.AddRange(choices.ToArray());
+            cbbDOSaleNo.Text = text;
+        }
+
+        private void cbbDOSaleNo_TextUpdate(object sender, EventArgs e)
+        {
+            string text = cbbDOSaleNo.Text;
+            int caret = cbbDOSaleNo.SelectionStart;
+            List<string> found = SaleOrderReportData.MatchSaleOrders(saleOrderChoices, text);
+
+            cbbDOSaleNo.Items.Clear();
+            cbbDOSaleNo.Items.AddRange(found.ToArray());
+            cbbDOSaleNo.DroppedDown = found.Count > 0;
+            Cursor.Current = Cursors.Default; // ComboBox ซ่อนเมาส์ตอนเปิดรายการระหว่างพิมพ์
+
+            // การเปิดรายการอาจเติมข้อความให้เอง : คืนสิ่งที่ผู้ใช้พิมพ์
+            if (cbbDOSaleNo.Text != text)
+                cbbDOSaleNo.Text = text;
+            cbbDOSaleNo.SelectionStart = caret;
+            cbbDOSaleNo.SelectionLength = 0;
+        }
+
         // หัวกระดาษรายงาน - ย้ายมาจาก MainForm
         private void cbbMainComp_SelectedIndexChanged(object sender, EventArgs e)
         {

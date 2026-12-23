@@ -100,6 +100,33 @@ namespace SerialPortListener
                 : iso;
         }
 
+        // ตัวเลือกในช่องใบสั่งขาย = "เลขที่ใบสั่งขาย : ชื่อลูกค้า"
+        private const string ChoiceSeparator = " : ";
+
+        public static string SaleOrderChoice(string saleNo, string customerName)
+        {
+            return string.IsNullOrWhiteSpace(customerName) ? saleNo : saleNo + ChoiceSeparator + customerName.Trim();
+        }
+
+        // ค้นได้ทุกตำแหน่ง ไม่สนตัวพิมพ์ ; ว่าง = ทั้งหมด
+        public static List<string> MatchSaleOrders(IEnumerable<string> choices, string text)
+        {
+            string key = (text ?? "").Trim();
+            var found = new List<string>();
+            foreach (string choice in choices)
+                if (choice.IndexOf(key, StringComparison.OrdinalIgnoreCase) >= 0)
+                    found.Add(choice);
+            return found;
+        }
+
+        // ตัดชื่อลูกค้าออก ; พิมพ์เลขเองบางส่วนก็ใช้ค้นได้เหมือนเดิม
+        public static string SaleNoFromChoice(string text)
+        {
+            string value = text ?? "";
+            int end = value.IndexOf(ChoiceSeparator, StringComparison.Ordinal);
+            return (end < 0 ? value : value.Substring(0, end)).Trim();
+        }
+
         // k2m saleQty (ตัวเลขหรือข้อความ) ; ว่าง / ไม่ใช่ตัวเลข / เกินขนาดคอลัมน์ คืน null ไม่ให้การดึงใบส่งของหยุด
         public static decimal? ParseSaleQty(object value)
         {
