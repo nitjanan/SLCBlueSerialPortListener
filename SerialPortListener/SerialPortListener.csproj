@@ -498,6 +498,7 @@
     <Compile Include="WeightDeliverySync.cs" />
     <Compile Include="WebAppApi.cs" />
     <Compile Include="SaleOrderReportData.cs" />
+    <Compile Include="SqlParams.cs" />
     <Compile Include="SaleOrderReportApi.cs" />
     <Compile Include="UserScaleSync.cs" />
     <Compile Include="WeightMirrorSync.cs" />
