@@ -88,7 +88,7 @@
             <TablixBody>
               <TablixColumns>
                 <TablixColumn>
-                  <Width>5.6cm</Width>
+                  <Width>5.1cm</Width>
                 </TablixColumn>
                 <TablixColumn>
                   <Width>2.4cm</Width>
@@ -106,7 +106,7 @@
                   <Width>2.6cm</Width>
                 </TablixColumn>
                 <TablixColumn>
-                  <Width>1.9cm</Width>
+                  <Width>2.4cm</Width>
                 </TablixColumn>
               </TablixColumns>
               <TablixRows>
@@ -362,7 +362,7 @@
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value>รอยอดชั่ง</Value>
+                                  <Value>ยังไม่ชั่ง (ใบ)</Value>
                                   <Style>
                                     <FontFamily>Angsana New</FontFamily>
                                     <FontSize>14pt</FontSize>
