@@ -499,6 +499,9 @@
     <Compile Include="WebAppApi.cs" />
     <Compile Include="SaleOrderLocal.cs" />
     <Compile Include="SaleOrderReportData.cs" />
+    <Compile Include="SuggestBox.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Include="SqlParams.cs" />
     <Compile Include="SaleOrderReportApi.cs" />
     <Compile Include="UserScaleSync.cs" />
