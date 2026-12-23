@@ -16,7 +16,7 @@ namespace SerialPortListener
         private static readonly string[] Titles = { "บริษัท", "นางสาว", "บจก", "หจก", "คุณ", "นาย", "นาง" };
 
         // พิมพ์หลายคำ สลับลำดับได้ ทุกคำต้องเจอ ; ไม่สนตัวพิมพ์ ช่องว่าง ขีด จุด และวรรณยุกต์
-        // รหัสหรือชื่อที่ขึ้นต้นด้วยคำแรกอยู่บน ; ข้อความว่าง = ทั้งหมด
+        // ชื่อที่ตรงทั้งชื่ออยู่บนสุด ตามด้วยรหัสหรือชื่อที่ขึ้นต้นด้วยคำแรก ; ข้อความว่าง = ทั้งหมด
         public static List<string> Match(IEnumerable<string> choices, string text)
         {
             string[] words = (text ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries)
@@ -33,7 +33,23 @@ namespace SerialPortListener
                     (StartsWith(key, words[0]) ? first : rest).Add(choice);
             }
             first.AddRange(rest);
+            string exact = Exact(first, text);
+            if (exact != null)
+            {
+                first.Remove(exact);
+                first.Insert(0, exact);
+            }
             return first;
+        }
+
+        // รายการที่ตรงกับข้อความทั้งชื่อ (เช่น "หินผุ" ไม่ใช่ "หินผุ(ดิน)") ; ไม่มีหรือไม่รู้ว่าอันไหน = null
+        public static string Exact(IEnumerable<string> choices, string text)
+        {
+            string key = Key(text ?? "");
+            if (key == "")
+                return null;
+            List<string> same = choices.Where(c => ChoiceKey(c) == key).Distinct().ToList();
+            return same.Count == 1 ? same[0] : same.FirstOrDefault(c => c == text.Trim());
         }
 
         // key = "รหัส:ชื่อ"
@@ -66,11 +82,12 @@ namespace SerialPortListener
             {
                 if (char.IsWhiteSpace(c) || c == '-' || c == '.' || c == '(' || c == ')')
                     continue;
-                if (c >= '\u0E48' && c <= '\u0E4C') // วรรณยุกต์และการันต์
+                if (c >= '\u0E47' && c <= '\u0E4C') // ไม้ไต่คู้ วรรณยุกต์ และการันต์
                     continue;
                 key.Append(char.ToLowerInvariant(c));
             }
-            return key.Replace("\u0E4D\u0E32", "\u0E33").ToString(); // นิคหิต + อา = สระอำ
+            return key.Replace("\u0E4D\u0E32", "\u0E33") // นิคหิต + อา = สระอำ
+                .Replace("\u0E40\u0E40", "\u0E41").ToString(); // เ สองตัว = แ
         }
 
         private static readonly ConditionalWeakTable<ComboBox, Popup> popups = new ConditionalWeakTable<ComboBox, Popup>();
@@ -94,6 +111,12 @@ namespace SerialPortListener
             popups.GetValue(cb, c => new Popup(c)).Search(all);
         }
 
+        // ช่องที่รายการอยู่ใน ComboBox เอง (อาจเป็น object ที่มีรหัส)
+        public static void Filter(ComboBox cb)
+        {
+            Filter(cb, cb.Items.Cast<object>().Select(i => i.ToString()).ToList());
+        }
+
         // เรียกต้น Leave : เลือกแถวที่เลื่อนไว้ หรือรายเดียวที่เจอ ก่อนอ่านค่า
         public static void Finish(ComboBox cb)
         {
@@ -112,7 +135,7 @@ namespace SerialPortListener
             private readonly Timer delay = new Timer { Interval = 60 };
             private Form owner;
             private List<string> all;
-            private string searchText; // ข้อความที่รอค้น
+            private string searchText; // ข้อความที่พิมพ์ล่าสุด
 
             public Popup(ComboBox cb)
             {
@@ -232,20 +255,28 @@ namespace SerialPortListener
             public void Finish()
             {
                 SearchNow(); // พิมพ์แล้วออกจากช่องทันที
-                if (!Visible)
-                    return;
-                int row = list.SelectedIndex >= 0 ? list.SelectedIndex : list.Items.Count == 1 ? 0 : -1;
+                int row = !Visible ? -1 : list.SelectedIndex >= 0 ? list.SelectedIndex : list.Items.Count == 1 ? 0 : -1;
+                // เฉพาะข้อความที่พิมพ์เอง : ข้อความที่โปรแกรมใส่ (เช่นจากใบส่งของ) ห้ามเลือกแถวให้
+                bool typed = searchText != null && searchText == cb.Text;
+                searchText = null;
+                string exact = row < 0 && typed ? Exact(all, cb.Text) : null;
                 if (row >= 0)
                     Pick(row);
+                else if (exact != null)
+                    Pick(exact);
                 else
                     HideList();
             }
 
             private void Pick(int row)
             {
-                string choice = list.Items[row].ToString();
+                Pick(list.Items[row].ToString());
+            }
+
+            private void Pick(string choice)
+            {
                 HideList();
-                int index = cb.Items.IndexOf(choice);
+                int index = cb.Items.Cast<object>().ToList().FindIndex(i => i.ToString() == choice);
                 if (index >= 0)
                     cb.SelectedIndex = index;
                 cb.Text = choice;

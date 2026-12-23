@@ -6577,8 +6577,15 @@ namespace SerialPortListener
             }
         }
 
+        // ชนิดหิน ต้นทาง ปลายทาง : ค้นได้จากทุกส่วนของชื่อ แบบเดียวกับช่องลูกค้า
+        private void cbbSearch_TextUpdate(object sender, EventArgs e)
+        {
+            SearchCombo.Filter((ComboBox)sender);
+        }
+
         private void cbbStoneType_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbStoneType);
             if (cbbStoneType != null && cbbStoneType.Text != "")
             {
                 //sql
@@ -6605,6 +6612,7 @@ namespace SerialPortListener
 
         private void cbbMill_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbMill);
             if (cbbMill != null && cbbMill.Text != "")
             {
                 //sql
@@ -6643,6 +6651,7 @@ namespace SerialPortListener
 
         private void cbbSite_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbSite);
             if (cbbSite != null && cbbSite.Text != "")
             {
                 //sql

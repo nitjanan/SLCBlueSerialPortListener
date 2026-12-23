@@ -794,8 +794,6 @@
             // 
             this.cbbMill.AccessibleName = "โรงโม่";
             this.cbbMill.Anchor = System.Windows.Forms.AnchorStyles.None;
-            this.cbbMill.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-            this.cbbMill.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
             this.cbbMill.DropDownHeight = 300;
             this.cbbMill.Font = new System.Drawing.Font("Century Gothic", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbbMill.FormattingEnabled = true;
@@ -810,6 +808,7 @@
             this.cbbMill.Name = "cbbMill";
             this.cbbMill.Size = new System.Drawing.Size(357, 30);
             this.cbbMill.TabIndex = 126;
+            this.cbbMill.TextUpdate += new System.EventHandler(this.cbbSearch_TextUpdate);
             this.cbbMill.Leave += new System.EventHandler(this.cbbMill_Leave);
             // 
             // label31
@@ -826,8 +825,6 @@
             // 
             // cbbSite
             // 
-            this.cbbSite.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-            this.cbbSite.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
             this.cbbSite.DropDownHeight = 300;
             this.cbbSite.Font = new System.Drawing.Font("Century Gothic", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbbSite.FormattingEnabled = true;
@@ -837,6 +834,7 @@
             this.cbbSite.Size = new System.Drawing.Size(357, 30);
             this.cbbSite.TabIndex = 130;
             this.cbbSite.Enter += new System.EventHandler(this.cbbSite_Enter);
+            this.cbbSite.TextUpdate += new System.EventHandler(this.cbbSearch_TextUpdate);
             this.cbbSite.Leave += new System.EventHandler(this.cbbSite_Leave);
             // 
             // gbProd
@@ -879,8 +877,6 @@
             // 
             this.cbbStoneType.AccessibleName = "ชนิดหิน";
             this.cbbStoneType.Anchor = System.Windows.Forms.AnchorStyles.None;
-            this.cbbStoneType.AutoCompleteMode = System.Windows.Forms.AutoCompleteMode.SuggestAppend;
-            this.cbbStoneType.AutoCompleteSource = System.Windows.Forms.AutoCompleteSource.ListItems;
             this.cbbStoneType.DropDownHeight = 300;
             this.cbbStoneType.Font = new System.Drawing.Font("Century Gothic", 14F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.cbbStoneType.FormattingEnabled = true;
@@ -890,6 +886,7 @@
             this.cbbStoneType.Size = new System.Drawing.Size(239, 30);
             this.cbbStoneType.TabIndex = 15;
             this.cbbStoneType.SelectedIndexChanged += new System.EventHandler(this.cbbStoneType_SelectedIndexChanged);
+            this.cbbStoneType.TextUpdate += new System.EventHandler(this.cbbSearch_TextUpdate);
             this.cbbStoneType.Leave += new System.EventHandler(this.cbbStoneType_Leave);
             // 
             // tbStoneDesc

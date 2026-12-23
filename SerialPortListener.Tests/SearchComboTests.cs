@@ -50,5 +50,35 @@ namespace SerialPortListener.Tests
             Assert.AreEqual("", Codes("อนันต์ ไม่มี"));
             Assert.AreEqual("", Codes("-"));
         }
+
+        private static readonly List<string> Stones = new List<string>
+        {
+            "หินผุ(ดิน)", "หินใหญ่กองสต็อก", "เเร่ก้อน(Board)", "หินผุ", "แร่ยิปซั่ม", "หิน 3/4", "โรงโม่ 10", "โรงโม่ 1", "กองสต๊อก",
+        };
+
+        [TestMethod]
+        public void ExactName_ComesFirst()
+        {
+            Assert.AreEqual("หินผุ", SearchCombo.Match(Stones, "หินผุ")[0]);
+            Assert.AreEqual("โรงโม่ 1", SearchCombo.Match(Stones, "โรงโม่1")[0]);
+        }
+
+        [TestMethod]
+        public void Spelling_ShortVowelMarkAndDoubleSaraE_AreIgnored()
+        {
+            Assert.AreEqual("กองสต๊อก,หินใหญ่กองสต็อก", string.Join(",", SearchCombo.Match(Stones, "กองสต็อก")));
+            Assert.AreEqual(2, SearchCombo.Match(Stones, "แร่").Count);
+        }
+
+        [TestMethod]
+        public void Exact_FindsWholeNameOnly()
+        {
+            Assert.AreEqual("หินผุ", SearchCombo.Exact(Stones, "หินผุ"));
+            Assert.AreEqual("โรงโม่ 1", SearchCombo.Exact(Stones, " โรงโม่1 "));
+            Assert.IsNull(SearchCombo.Exact(Stones, "หิน"));
+            Assert.IsNull(SearchCombo.Exact(Stones, ""));
+            Assert.IsNull(SearchCombo.Exact(new[] { "ก-1", "ก 1" }, "ก1")); // ไม่รู้ว่าอันไหน
+            Assert.AreEqual("ก 1", SearchCombo.Exact(new[] { "ก-1", "ก 1" }, "ก 1"));
+        }
     }
 }
