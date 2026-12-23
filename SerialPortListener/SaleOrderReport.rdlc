@@ -898,42 +898,8 @@
             <Width>19.6cm</Width>
             <Style/>
           </Tablix>
-          <Textbox Name="Note">
-            <CanGrow>true</CanGrow>
-            <KeepTogether>true</KeepTogether>
-            <Paragraphs>
-              <Paragraph>
-                <TextRuns>
-                  <TextRun>
-                    <Value>ยอดชั่งแล้วรวมทุกวันและทุกเหมืองของรายการนั้น ใบส่งของเก่าที่ยังไม่ผูกกับใบสั่งขายไม่ถูกนับ คงเหลือของใบสั่งขายเก่าจึงอาจสูงกว่าจริง ใบส่งของที่ฝ่ายขายยกเลิกแต่ชั่งไปแล้วนับรวมในยอด</Value>
-                    <Style>
-                      <FontFamily>Angsana New</FontFamily>
-                      <FontSize>12pt</FontSize>
-                    </Style>
-                  </TextRun>
-                </TextRuns>
-                <Style>
-                  <TextAlign>Left</TextAlign>
-                </Style>
-              </Paragraph>
-            </Paragraphs>
-            <Top>2.8cm</Top>
-            <Left>0cm</Left>
-            <Height>0.6cm</Height>
-            <Width>19.6cm</Width>
-            <ZIndex>1</ZIndex>
-            <Style>
-              <Border>
-                <Style>None</Style>
-              </Border>
-              <PaddingLeft>2pt</PaddingLeft>
-              <PaddingRight>2pt</PaddingRight>
-              <PaddingTop>1pt</PaddingTop>
-              <PaddingBottom>1pt</PaddingBottom>
-            </Style>
-          </Textbox>
         </ReportItems>
-        <Height>3.4cm</Height>
+        <Height>2.6cm</Height>
         <Style/>
       </Body>
       <Width>19.6cm</Width>
