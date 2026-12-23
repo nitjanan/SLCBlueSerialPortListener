@@ -2840,11 +2840,11 @@
             this.btPrintDO.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btPrintDO.Image = global::SerialPortListener.Properties.Resources.print_32px;
             this.btPrintDO.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.btPrintDO.Location = new System.Drawing.Point(337, 219);
+            this.btPrintDO.Location = new System.Drawing.Point(178, 219);
             this.btPrintDO.Name = "btPrintDO";
-            this.btPrintDO.Size = new System.Drawing.Size(75, 36);
+            this.btPrintDO.Size = new System.Drawing.Size(190, 36);
             this.btPrintDO.TabIndex = 25;
-            this.btPrintDO.Text = "พิมพ์";
+            this.btPrintDO.Text = "พิมพ์ใบส่งของ";
             this.btPrintDO.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             this.btPrintDO.UseVisualStyleBackColor = true;
             this.btPrintDO.Click += new System.EventHandler(this.btPrintDO_Click);
@@ -2874,7 +2874,7 @@
             this.btPrintSaleOrder.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btPrintSaleOrder.Image = global::SerialPortListener.Properties.Resources.print_32px;
             this.btPrintSaleOrder.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.btPrintSaleOrder.Location = new System.Drawing.Point(430, 219);
+            this.btPrintSaleOrder.Location = new System.Drawing.Point(386, 219);
             this.btPrintSaleOrder.Name = "btPrintSaleOrder";
             this.btPrintSaleOrder.Size = new System.Drawing.Size(190, 36);
             this.btPrintSaleOrder.TabIndex = 32;
