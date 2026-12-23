@@ -802,22 +802,23 @@
                     </TablixCell>
                     <TablixCell>
                       <CellContents>
-                        <Textbox Name="DoBlank1">
+                        <Textbox Name="DoStatus">
                           <CanGrow>true</CanGrow>
                           <KeepTogether>true</KeepTogether>
                           <Paragraphs>
                             <Paragraph>
                               <TextRuns>
                                 <TextRun>
-                                  <Value/>
+                                  <Value>=Fields!do_status.Value</Value>
                                   <Style>
                                     <FontFamily>Angsana New</FontFamily>
                                     <FontSize>14pt</FontSize>
+                                    <Color>Red</Color>
                                   </Style>
                                 </TextRun>
                               </TextRuns>
                               <Style>
-                                <TextAlign>Left</TextAlign>
+                                <TextAlign>Right</TextAlign>
                               </Style>
                             </Paragraph>
                           </Paragraphs>
@@ -831,41 +832,10 @@
                             <PaddingBottom>1pt</PaddingBottom>
                           </Style>
                         </Textbox>
+                        <ColSpan>2</ColSpan>
                       </CellContents>
                     </TablixCell>
-                    <TablixCell>
-                      <CellContents>
-                        <Textbox Name="DoBlank2">
-                          <CanGrow>true</CanGrow>
-                          <KeepTogether>true</KeepTogether>
-                          <Paragraphs>
-                            <Paragraph>
-                              <TextRuns>
-                                <TextRun>
-                                  <Value/>
-                                  <Style>
-                                    <FontFamily>Angsana New</FontFamily>
-                                    <FontSize>14pt</FontSize>
-                                  </Style>
-                                </TextRun>
-                              </TextRuns>
-                              <Style>
-                                <TextAlign>Left</TextAlign>
-                              </Style>
-                            </Paragraph>
-                          </Paragraphs>
-                          <Style>
-                            <Border>
-                              <Style>None</Style>
-                            </Border>
-                            <PaddingLeft>2pt</PaddingLeft>
-                            <PaddingRight>2pt</PaddingRight>
-                            <PaddingTop>1pt</PaddingTop>
-                            <PaddingBottom>1pt</PaddingBottom>
-                          </Style>
-                        </Textbox>
-                      </CellContents>
-                    </TablixCell>
+                    <TablixCell/>
                   </TablixCells>
                 </TablixRow>
               </TablixRows>
@@ -935,7 +905,7 @@
               <Paragraph>
                 <TextRuns>
                   <TextRun>
-                    <Value>ยอดชั่งแล้วรวมทุกวันและทุกเหมืองของรายการนั้น ใบส่งของเก่าที่ยังไม่ผูกกับใบสั่งขายไม่ถูกนับ คงเหลือของใบสั่งขายเก่าจึงอาจสูงกว่าจริง</Value>
+                    <Value>ยอดชั่งแล้วรวมทุกวันและทุกเหมืองของรายการนั้น ใบส่งของเก่าที่ยังไม่ผูกกับใบสั่งขายไม่ถูกนับ คงเหลือของใบสั่งขายเก่าจึงอาจสูงกว่าจริง ใบส่งของที่ฝ่ายขายยกเลิกแต่ชั่งไปแล้วนับรวมในยอด</Value>
                     <Style>
                       <FontFamily>Angsana New</FontFamily>
                       <FontSize>12pt</FontSize>

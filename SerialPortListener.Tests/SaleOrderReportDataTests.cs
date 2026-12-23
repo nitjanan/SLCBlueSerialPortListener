@@ -126,5 +126,17 @@ namespace SerialPortListener.Tests
             Assert.AreEqual("000123", SaleOrderReportData.SaleNoFromChoice("000123"));
             Assert.AreEqual("", SaleOrderReportData.SaleNoFromChoice(null));
         }
+
+        [TestMethod]
+        public void ToTable_StatusText_ComesFromWebOnly()
+        {
+            SaleOrderReportItem item = Item(1, "SO-001", "หิน 3/4", 500m, "DO-1", "DO-2");
+            item.orders[0].status = "cancel";
+            item.orders[0].status_text = "ฝ่ายขายยกเลิก แต่ชั่งแล้ว";
+            item.orders[1].status_text = null; // web app รุ่นที่ยังไม่ส่งข้อความนี้
+            DataTable t = SaleOrderReportData.ToTable(new[] { item });
+            Assert.AreEqual("ฝ่ายขายยกเลิก แต่ชั่งแล้ว", t.Rows[0]["do_status"]);
+            Assert.AreEqual("", t.Rows[1]["do_status"]);
+        }
     }
 }

@@ -34,6 +34,7 @@ namespace SerialPortListener
         public decimal? qty { get; set; }
         public decimal weighed { get; set; }
         public string status { get; set; }
+        public string status_text { get; set; } // ข้อความที่แสดง ; ว่าง = ใบปกติ
     }
 
     public static class SaleOrderReportData
@@ -83,7 +84,7 @@ namespace SerialPortListener
                 order == null ? DBNull.Value : (object)order.comp_code,
                 order == null ? DBNull.Value : Db(order.qty),
                 order == null ? DBNull.Value : (object)order.weighed,
-                order == null ? DBNull.Value : (object)order.status);
+                order == null ? DBNull.Value : (object)(order.status_text ?? ""));
         }
 
         private static object Db(decimal? value)
