@@ -149,7 +149,7 @@ namespace SerialPortListener
             return token.ToString();
         }
 
-        // DO ที่มีอยู่แล้ว อัพเดทเฉพาะยอดจาก web app ไม่ทับ site_id / delivery_type ที่ตาชั่งจัดการเอง
+        // DO ที่มีอยู่แล้ว อัพเดทยอดจาก web app และเติมลูกค้า / สินค้า / หน้างานเฉพาะช่องที่ยังว่าง ไม่ทับของที่ตาชั่งจัดการเอง
         // ชื่อ key ใน JSON = ชื่อ column ของ Django DeliveryOrder ตรงกับ local delivery_order
         // comp_code = เหมือง (= k2m mine_code) ใช้กรองหน้า TableDeliveryOrder (ตารางเต็มดู DeliveryOrderMine.cs)
         private static void UpsertDeliveryOrder(Datalayer dl, JObject d)
@@ -190,7 +190,12 @@ namespace SerialPortListener
                     customer_address = COALESCE(NULLIF(delivery_order.customer_address, ''), EXCLUDED.customer_address),
                     product_code = COALESCE(NULLIF(delivery_order.product_code, ''), EXCLUDED.product_code),
                     product_name = COALESCE(NULLIF(delivery_order.product_name, ''), EXCLUDED.product_name),
-                    unit_name = COALESCE(NULLIF(delivery_order.unit_name, ''), EXCLUDED.unit_name)
+                    unit_name = COALESCE(NULLIF(delivery_order.unit_name, ''), EXCLUDED.unit_name),
+                    -- หน้างาน: ตาชั่งกำหนดเองได้ เติมเป็นคู่เฉพาะตอนที่ชื่อหน้างานยังว่าง
+                    site_id = CASE WHEN COALESCE(delivery_order.site_name, '') = ''
+                                   THEN COALESCE(NULLIF(delivery_order.site_id, ''), EXCLUDED.site_id)
+                                   ELSE delivery_order.site_id END,
+                    site_name = COALESCE(NULLIF(delivery_order.site_name, ''), EXCLUDED.site_name)
             ";
 
             pgCommand.Parameters.AddWithValue("", docNo);
