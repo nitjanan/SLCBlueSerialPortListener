@@ -1825,6 +1825,8 @@ namespace SerialPortListener
         }
         // ใช้ร่วมกันทั้งกดปุ่ม backup เองและ auto backup ตามตารางเวลา
         // isAuto = true จะทำงานเบื้องหลังทั้งหมด ไม่เปิดหน้าต่างและไม่เด้ง MessageBox ให้เห็น (log ลงไฟล์แทน)
+        public bool IsBackingUp { get { return !btnBackup.Enabled; } }
+
         private async Task DoBackupAsync(bool isAuto)
         {
             btnBackup.Enabled = false;

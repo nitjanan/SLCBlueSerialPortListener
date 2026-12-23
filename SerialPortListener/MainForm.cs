@@ -1663,6 +1663,13 @@ namespace SerialPortListener
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // ปิดหน้านี้ = จบโปรแกรม : งานที่ค้างต้องเสร็จก่อน ไม่งั้นยอดบนเว็บกับในเครื่องไม่ตรงกัน
+            if (e.CloseReason != CloseReason.WindowsShutDown && (blockWhileSaving() || blockWhileBackingUp()))
+            {
+                e.Cancel = true;
+                return;
+            }
+
             WeightMirrorSync.Stop();
             if (_serialRxTimer != null)
                 _serialRxTimer.Dispose();
@@ -3860,6 +3867,20 @@ namespace SerialPortListener
 
             MessageBox.Show(
                 "กำลังบันทึกข้อมูลรายการชั่ง กรุณารอสักครู่",
+                "แจ้งเตือน",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning
+            );
+            return true;
+        }
+
+        private bool blockWhileBackingUp()
+        {
+            if (!ucSetting.IsBackingUp)
+                return false;
+
+            MessageBox.Show(
+                "กำลังสำรองข้อมูล กรุณารอสักครู่",
                 "แจ้งเตือน",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning
