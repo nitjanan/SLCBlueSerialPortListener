@@ -48,6 +48,10 @@ namespace SerialPortListener
             });
         }
 
+        // web app ผูกใบย้อนหลังให้ 60 วันก่อนเริ่มใช้งาน ใบที่เก่ากว่านี้มากไม่มีเลขให้เติม
+        // ไม่จำกัด = ดึงตั้งแต่ใบเก่าที่สุดทุกครั้งที่เปิดโปรแกรม
+        private const int FillDays = 120;
+
         private static DateTime? OldestBlankDate(Datalayer dl)
         {
             DeliveryOrderMine.EnsureCompCodeColumn(dl);
@@ -57,7 +61,7 @@ namespace SerialPortListener
                 using (OdbcCommand cmd = dl.sqlConn().CreateCommand())
                 {
                     cmd.CommandText = "SELECT MIN(delivery_date) FROM public.delivery_order " +
-                        "WHERE COALESCE(sale_no, '') = '' AND delivery_date <= CURRENT_DATE";
+                        "WHERE COALESCE(sale_no, '') = '' AND delivery_date BETWEEN CURRENT_DATE - " + FillDays + " AND CURRENT_DATE";
                     object value = cmd.ExecuteScalar();
                     return value == null || value == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(value);
                 }
