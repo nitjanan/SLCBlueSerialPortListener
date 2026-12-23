@@ -29,32 +29,26 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerReport = new List<string>();
         // save new keywords
-        List<string> listNewCustomerNameReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalInvoiceReport = new List<string>();
         // save new keywords
-        List<string> listNewInvoiceReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalCorpReport = new List<string>();
         // save new keywords
-        List<string> listNewCorpReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalCCReport = new List<string>();
         // save new keywords
-        List<string> listNewCCReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalProductReport = new List<string>();
         // save new keywords
-        List<string> listNewProductReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalDOReport = new List<string>();
         // save new keywords
-        List<string> listNewDOReport = new List<string>();
 
         public ucReport()
         {
@@ -1000,53 +994,14 @@ namespace SerialPortListener
 
         private void cbbCustomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerReport, listNewCustomerNameReport);
+            SearchCombo.Filter(cbbCustomerName, listOriginalCustomerReport);
         }
 
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
-        {
 
-            try
-            {
-                //clear combobox
-                cb.Items.Clear();
-                //clear listNew
-                listNew.Clear();
-
-                foreach (var item in listOriginal)
-                {
-                    // call ToLower() .. not case sensitive
-                    if (item.ToLower().Contains(cb.Text))
-                    {
-                        //add to ListNew
-                        listNew.Add(item);
-                    }
-                }
-
-                if (listNew.Count > 0)
-                {
-                    cb.Items.AddRange(listNew.ToArray());
-                    cb.SelectionStart = cb.Text.Length;
-                    Cursor = Cursors.Default;
-                    // Automatically pop up drop-down
-                    cb.DroppedDown = true;
-                }
-                else
-                {
-                    cb.Items.AddRange(listOriginal.ToArray());
-                    cb.DroppedDown = false;
-                }
-
-
-            }
-            catch (Exception)
-            {
-
-            }
-        }
 
         private void cbbCustomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerName);
             try
             {
                 tbCustomerId.Text = cbbCustomerName.Text.Substring(0, cbbCustomerName.Text.IndexOf(" : "));
@@ -1060,11 +1015,12 @@ namespace SerialPortListener
 
         private void cbbInvoiceCutomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbInvoiceCutomerName, listOriginalInvoiceReport, listNewInvoiceReport);
+            SearchCombo.Filter(cbbInvoiceCutomerName, listOriginalInvoiceReport);
         }
 
         private void cbbInvoiceCutomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbInvoiceCutomerName);
             try
             {
                 tbInvoiceCutomerId.Text = cbbInvoiceCutomerName.Text.Substring(0, cbbInvoiceCutomerName.Text.IndexOf(" : "));
@@ -1602,6 +1558,7 @@ namespace SerialPortListener
 
         private void cbbCorpName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCorpName);
             try
             {
                 tbCorpId.Text = cbbCorpName.Text.Substring(0, cbbCorpName.Text.IndexOf(" : "));
@@ -1668,11 +1625,12 @@ namespace SerialPortListener
 
         private void cbbCorpName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCorpName, listOriginalCorpReport, listNewCorpReport);
+            SearchCombo.Filter(cbbCorpName, listOriginalCorpReport);
         }
 
         private void cbbCCName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCCName);
             try
             {
                 tbCCId.Text = cbbCCName.Text.Substring(0, cbbCCName.Text.IndexOf(" : "));
@@ -1686,11 +1644,12 @@ namespace SerialPortListener
 
         private void cbbCCName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCCName, listOriginalCCReport, listNewCCReport);
+            SearchCombo.Filter(cbbCCName, listOriginalCCReport);
         }
 
         private void cbbProductName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbProductName);
             try
             {
                 tbProductCustomerId.Text = cbbProductName.Text.Substring(0, cbbProductName.Text.IndexOf(" : "));
@@ -1704,7 +1663,7 @@ namespace SerialPortListener
 
         private void cbbProductName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbProductName, listOriginalProductReport, listNewProductReport);
+            SearchCombo.Filter(cbbProductName, listOriginalProductReport);
         }
 
         private void setMillIdToTextbox(TextBox millId, TextBox millName)
@@ -2023,6 +1982,7 @@ namespace SerialPortListener
 
         private void cbbDOCutomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbDOCutomerName);
             try
             {
                 tbDOCutomerId.Text = cbbDOCutomerName.Text.Substring(0, cbbDOCutomerName.Text.IndexOf(" : "));
@@ -2036,7 +1996,7 @@ namespace SerialPortListener
 
         private void cbbDOCutomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbDOCutomerName, listOriginalDOReport, listNewDOReport);
+            SearchCombo.Filter(cbbDOCutomerName, listOriginalDOReport);
         }
 
         private bool saleNoFillTried;

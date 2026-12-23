@@ -503,6 +503,7 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="SqlParams.cs" />
+    <Compile Include="SearchCombo.cs" />
     <Compile Include="SaleOrderReportApi.cs" />
     <Compile Include="UserScaleSync.cs" />
     <Compile Include="WeightMirrorSync.cs" />

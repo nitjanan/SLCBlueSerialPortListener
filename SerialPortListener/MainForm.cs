@@ -51,7 +51,6 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerName = new List<string>();
         // save new keywords
-        List<string> listNewCustomerName = new List<string>();
 
         List<string> listCusDO = new List<string>();
 
@@ -5884,60 +5883,19 @@ namespace SerialPortListener
         /*4 search anywhere customer */
         private void cbbCustomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerName, listNewCustomerName);
+            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerName);
         }
 
         /*5 search anywhere customer */
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
+        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal)
         {
-
-
-            if (tbDoId.Text == "")
-            {
-                try
-                {
-                    //clear combobox
-                    cb.Items.Clear();
-                    //clear listNew
-                    listNew.Clear();
-
-                    foreach (var item in listOriginal)
-                    {
-                        // call ToLower() .. not case sensitive
-                        if (item.ToLower().Contains(cb.Text))
-                        {
-                            //add to ListNew
-                            listNew.Add(item);
-                        }
-                    }
-
-                    if (listNew.Count > 0)
-                    {
-                        cb.Items.AddRange(listNew.ToArray());
-                        cb.SelectionStart = cb.Text.Length;
-                        Cursor = Cursors.Default;
-                        // Automatically pop up drop-down
-                        cb.DroppedDown = true;
-                    }
-                    else
-                    {
-
-                        cb.Items.AddRange(listOriginal.ToArray());
-                        cb.DroppedDown = false;
-                    }
-
-
-                }
-                catch (Exception)
-                {
-                }
-
-            }
-
+            if (tbDoId.Text == "") // อ้างอิงใบส่งของ = ลูกค้าตามใบ
+                SearchCombo.Filter(cb, listOriginal);
         }
 
         private void cbbCustomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerName);
             checkResetWeight();
             customerNameTextChanged();
 

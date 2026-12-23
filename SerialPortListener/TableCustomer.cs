@@ -29,7 +29,6 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerName = new List<string>();
         // save new keywords
-        List<string> listNewCustomerName = new List<string>();
 
         public TableCustomer(MainForm parent)
         {
@@ -261,49 +260,14 @@ namespace SerialPortListener
 
         private void cbbCustomerSiteName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCustomerSiteName, listOriginalCustomerName, listNewCustomerName);
+            SearchCombo.Filter(cbbCustomerSiteName, listOriginalCustomerName);
         }
 
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
-        {
-            try {
-                //clear combobox
-                cb.Items.Clear();
-                //clear listNew
-                listNew.Clear();
-                foreach (var item in listOriginal)
-                {
-                    // call ToLower() .. not case sensitive
-                    if (item.ToLower().Contains(cb.Text))
-                    {
-                        //add to ListNew
-                        listNew.Add(item);
-                    }
-                }
-                if (listNew.Count > 0)
-                {
-                    cb.Items.AddRange(listNew.ToArray());
-                    cb.SelectionStart = cb.Text.Length;
-                    Cursor = Cursors.Default;
-                    // Automatically pop up drop-down
-                    cb.DroppedDown = true;
-                }
-                else
-                {
-                    cb.Items.AddRange(listOriginal.ToArray());
-                    cb.DroppedDown = false;
-                }
 
-            }
-            catch (Exception)
-            {
-
-            }
- 
-        }
 
         private void cbbCustomerSiteName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerSiteName);
             try { 
                 tbCustomerSiteId.Text = cbbCustomerSiteName.Text.Substring(0, cbbCustomerSiteName.Text.IndexOf(" : "));
 
