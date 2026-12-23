@@ -141,17 +141,19 @@ namespace SerialPortListener
             var items = orders.Rows.Cast<DataRow>()
                 .GroupBy(r => r["sale_no"].ToString())
                 .OrderBy(g => g.Key == "").ThenBy(g => g.Key, StringComparer.Ordinal)
-                .SelectMany(sale => sale.GroupBy(r => sale.Key == "" ? "" : r["sale_item_id"].ToString()));
+                .SelectMany(sale => sale.GroupBy(r =>
+                    // ลูกค้ากับหินแสดงที่หัวกลุ่มเท่านั้น ใบที่ต่างกันจึงต้องไม่อยู่กลุ่มเดียวกัน
+                    r["sale_item_id"] + "|" + r["customer_code"] + "|" + r["product_code"]));
             foreach (var item in items)
             {
                 DataRow first = item.First();
                 DataRow head = grouped.NewRow();
                 head["row_kind"] = RowSale;
                 head["doc_no"] = "ไม่มีเลขใบสั่งขาย";
+                foreach (string column in new[] { "sale_no", "product_name", "unit_name", "customer_code", "customer_name" })
+                    head[column] = first[column];
                 if (first["sale_no"].ToString() != "")
                 {
-                    foreach (string column in new[] { "sale_no", "product_name", "unit_name", "customer_name" })
-                        head[column] = first[column];
                     head["doc_no"] = first["sale_no"];
                     head["qty"] = first["sale_qty"];
                     head["qty_tot"] = first["so_weighed"];

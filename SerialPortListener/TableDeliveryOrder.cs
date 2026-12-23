@@ -102,7 +102,10 @@ namespace SerialPortListener
             foreach (DataGridViewColumn column in dgvDO.Columns)
                 column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
 
-            // วันที่ ลูกค้า หิน ซ้ำกับแถบใบสั่งขาย / วันที่ที่เลือก จึงอยู่ถัดไปทางขวา
+            // ซ้ำกับแถบใบสั่งขาย / วันที่ที่เลือก ; ซ่อนไว้ ไม่ลบ เพราะ setDatoDo อ่านค่าไปหน้าชั่ง
+            foreach (string name in new[] { "delivery_date", "customer_code", "customer_name", "product_name", "unit_name" })
+                dgvDO.Columns[name].Visible = false;
+
             int at = 0;
             setColumn("doc_no", "ใบส่งของ", 190, at++);
             setNumberColumn("qty2", "จำนวนสั่ง", at++);
@@ -111,7 +114,9 @@ namespace SerialPortListener
             setNumberColumn("car_customer_rem", "รับเองเหลือ (เที่ยว)", at++);
             setNumberColumn("car_company_rem", "ส่งให้เหลือ (เที่ยว)", at++);
             setColumn("site_name", "หน้างาน", 340, at++);
-            setColumn("customer_code", "รหัสลูกค้า", 100, at++);
+            setColumn("note2", "หมายเหตุ", 200, at++);
+            foreach (string name in new[] { "car_customer", "car_customer_tot", "car_company", "car_company_tot" })
+                dgvDO.Columns[name].Width = 150; // หัวคอลัมน์ยาว อยู่บรรทัดเดียว
             dgvDO.Columns["doc_no"].DefaultCellStyle.Padding = new Padding(20, 0, 0, 0);
             dgvDO.Columns["doc_no"].HeaderCell.Style.Padding = new Padding(20, 0, 0, 0);
             dgvDO.Columns["site_name"].DefaultCellStyle.Padding = new Padding(24, 0, 0, 0);
@@ -206,7 +211,7 @@ namespace SerialPortListener
                 e.Handled = true;
         }
 
-        //  SO2611-000096  หินฝุ่น  หจก. เคพีเอ็น วัสดุ          สั่ง 1,500.00   ชั่งแล้ว 42.28   คงเหลือ 1,457.72 ตัน
+        //  SO2611-000096  หินฝุ่น  04-V-033  หจก. เคพีเอ็น วัสดุ          สั่ง 1,500.00   ชั่งแล้ว 42.28   คงเหลือ 1,457.72 ตัน
         private void dgvDO_RowPostPaint(object sender, DataGridViewRowPostPaintEventArgs e)
         {
             DataRowView row = dgvDO.Rows[e.RowIndex].DataBoundItem as DataRowView;
@@ -230,7 +235,8 @@ namespace SerialPortListener
             int left = band.Left + 8;
             bandText(e.Graphics, row["doc_no"].ToString(), fontBold, BandText, left, 135, band, false);
             bandText(e.Graphics, row["product_name"].ToString(), fontBold, BandText, left + 135, 105, band, false);
-            bandText(e.Graphics, row["customer_name"].ToString(), fontGrid, Ink, left + 240, right - left - 250, band, false);
+            bandText(e.Graphics, row["customer_code"].ToString(), fontGrid, Muted, left + 240, 90, band, false);
+            bandText(e.Graphics, row["customer_name"].ToString(), fontGrid, Ink, left + 330, right - left - 340, band, false);
         }
 
         // ความกว้างคงที่ ตัวเลขของทุกแถบจึงตรงกัน ; คืนขอบซ้าย
@@ -815,7 +821,7 @@ namespace SerialPortListener
 
         private void dgvDO_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
-            // ใบส่งของที่เลือกไม่ได้: พื้นแถวแดงอ่อน + ช่องรหัส/ชื่อที่ไม่พบเป็นตัวแดง + tooltip บอกเหตุผล
+            // ใบส่งของที่เลือกไม่ได้: พื้นแถวแดงอ่อน + เลขที่ใบเป็นตัวแดง + tooltip บอกเหตุผล
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow gridRow = dgvDO.Rows[e.RowIndex];
@@ -827,9 +833,7 @@ namespace SerialPortListener
                     {
                         e.CellStyle.BackColor = MissRowBack;
                         string col = dgvDO.Columns[e.ColumnIndex].Name;
-                        bool redCustomer = !rowFlag(row, "has_customer") && (col == "customer_code" || col == "customer_name");
-                        bool redStone = !rowFlag(row, "has_stone") && (col == "product_code" || col == "product_name");
-                        if (redCustomer || redStone)
+                        if (col == "doc_no" || (col == "product_code" && !rowFlag(row, "has_stone")))
                         {
                             e.CellStyle.ForeColor = MissText;
                             e.CellStyle.SelectionForeColor = MissText;

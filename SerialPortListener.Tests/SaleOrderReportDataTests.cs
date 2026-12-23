@@ -204,16 +204,17 @@ namespace SerialPortListener.Tests
         public void GroupBySaleOrder_OneHeadRowPerItem()
         {
             var table = new DataTable();
-            foreach (string name in new[] { "doc_no", "sale_no", "sale_item_id", "customer_name", "product_name", "unit_name" })
+            foreach (string name in new[] { "doc_no", "sale_no", "sale_item_id", "customer_name", "product_name", "unit_name", "customer_code", "product_code" })
                 table.Columns.Add(name, typeof(string));
             foreach (string name in new[] { "sale_qty", "qty", "qty_tot", "qty_rem" })
                 table.Columns.Add(name, typeof(decimal));
             SaleOrderReportData.AddTotalColumns(table);
-            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", null, 10m, 0m, 10m, null, null);
-            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 45m, 5m, 40m, 120m, 380m);
-            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, 90m, 30m, 0m, 30m, null, null);
-            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", 70m, 20m, 0m, 20m, 0m, 70m);
-            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 60m, 0m, 60m, 120m, 380m);
+            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", "c1", "p1", null, 10m, 0m, 10m, null, null);
+            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", "c2", "p2", 500m, 45m, 5m, 40m, 120m, 380m);
+            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, "c3", "p3", 90m, 30m, 0m, 30m, null, null);
+            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", "c2", "p4", 70m, 20m, 0m, 20m, 0m, 70m);
+            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", "c2", "p2", 500m, 60m, 0m, 60m, 120m, 380m);
+            table.Rows.Add("DO6", null, null, "ง", "หินคลุก", "ตัน", "c4", "p4", null, 15m, 0m, 15m, null, null);
 
             DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
             CollectionAssert.AreEqual(new[]
@@ -221,10 +222,11 @@ namespace SerialPortListener.Tests
                 "1 SO1|90| หิน 3/8 ค", "0 DO3|30|30",
                 "1 SO2|500|380 หิน 3/4 ข", "0 DO2|45|40", "0 DO5|60|60",
                 "1 SO2|70|70 หินคลุก ข", "0 DO4|20|20",
-                "1 ไม่มีเลขใบสั่งขาย||", "0 DO1|10|10",
+                "1 ไม่มีเลขใบสั่งขาย|| หินฝุ่น ก", "0 DO1|10|10",
+                "1 ไม่มีเลขใบสั่งขาย|| หินคลุก ง", "0 DO6|15|15",
             }, grouped.Rows.Cast<DataRow>().Select(r =>
                 r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] +
-                ((int)r["row_kind"] == SaleOrderReportData.RowSale && r["sale_no"].ToString() != "" ? " " + r["product_name"] + " " + r["customer_name"] : "")).ToArray());
+                ((int)r["row_kind"] == SaleOrderReportData.RowSale ? " " + r["product_name"] + " " + r["customer_name"] : "")).ToArray());
         }
     }
 }
