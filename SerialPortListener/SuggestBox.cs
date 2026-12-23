@@ -12,7 +12,7 @@ namespace SerialPortListener
     {
         private const int MaxRows = 10;
 
-        private readonly TextBox box = new TextBox { Dock = DockStyle.Fill };
+        private readonly TextBox box = new TextBox { Dock = DockStyle.Fill, AutoSize = false }; // สูงตามช่อง
         private readonly Button arrow = new Button { Dock = DockStyle.Right, Width = 24, Text = "▾", TabStop = false };
         private readonly ListBox list = new ListBox { Visible = false, IntegralHeight = false, TabStop = false };
         private List<string> choices = new List<string>();
@@ -83,6 +83,7 @@ namespace SerialPortListener
             if (list.Parent != Parent)
                 Parent.Controls.Add(list);
             list.Font = Font;
+            IntPtr created = list.Handle; // ก่อนสร้าง handle ค่า ItemHeight ยังเป็นค่าเริ่มต้น เปิดครั้งแรกรายการจะเตี้ยไป
             list.BeginUpdate();
             list.Items.Clear();
             list.Items.AddRange(found.ToArray());
@@ -145,13 +146,6 @@ namespace SerialPortListener
                 }
             }
             return base.ProcessCmdKey(ref msg, keyData);
-        }
-
-        protected override void OnLayout(LayoutEventArgs e)
-        {
-            base.OnLayout(e);
-            if (Height != box.PreferredHeight)
-                Height = box.PreferredHeight;
         }
 
         protected override void Dispose(bool disposing)

@@ -349,9 +349,37 @@ namespace SerialPortListener
 
         private void ucReport_Load(object sender, EventArgs e)
         {
+            arrangeDeliveryOrderTab();
             //this.weightTableAdapter.Fill(this.truckDataSet.weight);
             //this.weightBindingSource.Filter = string.Format("วันที่ = '" + tbdateTo.Text + "' AND ( NOT น้ำหนักรวม = 0.00 OR  รหัสลูกค้า = '999' ) ");
             setDataWeightToDTGV();
+        }
+
+        // หน้านี้ถูกขยายตามฟอนต์ของ MainForm แต่ ComboBox กับช่องวันที่สูงคงที่ ช่องจึงเหลื่อมกัน
+        // จัดหลังขยายเสร็จ : ทุกช่องสูงเท่ากัน ระยะแถวเท่ากัน ขอบซ้าย-ขวาตรงกัน ป้ายอยู่กลางแถว
+        private void arrangeDeliveryOrderTab()
+        {
+            int left = cbbDOCutomerName.Left, right = cbbDOCutomerName.Right, height = cbbDOCutomerName.Height;
+            int top = cbbDOCutomerName.Top, gap = dtFromDO.Top - top;
+
+            foreach (DateTimePicker dt in new[] { dtFromDO, dtToDO })
+            {
+                dt.MinimumSize = new Size(0, height);
+                dt.Top = top + gap;
+            }
+            dtFromDO.Left = left;
+            dtToDO.Width = dtFromDO.Width;
+            dtToDO.Left = right - dtToDO.Width;
+            sbDOSaleNo.SetBounds(left, top + 2 * gap, right - left, height);
+
+            label60.Top = top + (height - label60.Height) / 2;
+            label59.Top = label58.Top = top + gap + (height - label59.Height) / 2;
+            lbDOSaleNo.Top = top + 2 * gap + (height - lbDOSaleNo.Height) / 2;
+
+            int space = btPrintSaleOrder.Left - btPrintDO.Right;
+            btPrintDO.Width = btPrintSaleOrder.Width = (right - left - space) / 2;
+            btPrintDO.Left = left;
+            btPrintSaleOrder.Left = right - btPrintSaleOrder.Width;
         }
 
         private void tcReport_SelectedIndexChanged(object sender, EventArgs e)
