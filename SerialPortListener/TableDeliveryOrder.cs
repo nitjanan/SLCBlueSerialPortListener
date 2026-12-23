@@ -57,7 +57,7 @@ namespace SerialPortListener
             buildDoWarnPanel();
         }
 
-        // ตารางจัดแบบเดียวกับรายงานตามใบสั่งขาย : ใบสั่งขาย -> ชนิดหินพร้อมยอด -> ใบส่งของ
+        // ตารางจัดกลุ่มตามใบสั่งขาย : แถวใบสั่งขาย + หิน + ลูกค้าพร้อมยอด -> ใบส่งของ
         // ยอดของใบสั่งขายมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals)
         private static readonly Color SaleRowBack = Color.FromArgb(230, 238, 247); // สีเดียวกับรายงาน
         private Label lbSaleOrder;
@@ -77,7 +77,7 @@ namespace SerialPortListener
                 column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
 
             int at = 0;
-            setColumn("doc_no", "ใบสั่งขาย / หิน / ใบส่งของ", 210, at++);
+            setColumn("doc_no", "ใบสั่งขาย / ใบส่งของ", 310, at++);
             setColumn("delivery_date", "วันที่ส่ง", 100, at++);
             setNumberColumn("qty2", "จำนวนสั่ง", at++, "#,##0.00");
             setNumberColumn("qty_tot", "ชั่งแล้ว", at++, "#,##0.00");
@@ -90,10 +90,13 @@ namespace SerialPortListener
             dgvDO.CellPainting += dgvDO_CellPainting;
             dgvDO.RowPostPaint += dgvDO_RowPostPaint;
 
-            // แถวหัวกลุ่มทำให้ตารางยาวขึ้น : ขยายความสูงเท่าที่จอมี
-            int extra = Math.Max(0, Math.Min(240, Screen.FromPoint(Cursor.Position).WorkingArea.Height - Height));
-            Height += extra;
-            dgvDO.Height += extra;
+            // แถวใบสั่งขายทำให้ตารางกว้างและยาวขึ้น : ขยายหน้าต่างเท่าที่จอมี
+            label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            Size screen = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
+            Size extra = new Size(Math.Max(0, Math.Min(100, screen.Width - Width)), Math.Max(0, Math.Min(240, screen.Height - Height)));
+            Size += extra;
+            dgvDO.Size += extra;
 
             lbSaleOrder = new Label
             {
@@ -161,13 +164,21 @@ namespace SerialPortListener
             dgvDO.HorizontalScrollingOffset = left;
         }
 
-        // แถวใบสั่งขาย : พื้นสีเดียวทั้งแถว ข้อความยาวข้ามคอลัมน์ได้
+        // แถวใบสั่งขาย : ข้อความยาวข้ามไปถึงช่องวันที่ส่ง (ว่างอยู่) จึงวาดสองช่องนี้เอง
+        private bool isSaleText(int rowIndex, int columnIndex)
+        {
+            return rowIndex >= 0 && columnIndex >= 0 && rowKind(rowIndex) == SaleOrderReportData.RowSale
+                && dgvDO.Columns[columnIndex].DisplayIndex <= 1;
+        }
+
         private void dgvDO_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0 || rowKind(e.RowIndex) != SaleOrderReportData.RowSale)
+            if (!isSaleText(e.RowIndex, e.ColumnIndex))
                 return;
             using (var back = new SolidBrush(SaleRowBack))
                 e.Graphics.FillRectangle(back, e.CellBounds);
+            using (var line = new Pen(dgvDO.GridColor))
+                e.Graphics.DrawLine(line, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1);
             e.Handled = true;
         }
 
@@ -175,13 +186,11 @@ namespace SerialPortListener
         {
             if (rowKind(e.RowIndex) != SaleOrderReportData.RowSale)
                 return;
-            int left = dgvDO.RowHeadersWidth + 1;
-            GraphicsState state = e.Graphics.Save();
-            e.Graphics.IntersectClip(new Rectangle(left, e.RowBounds.Top, dgvDO.DisplayRectangle.Right - left, e.RowBounds.Height));
-            TextRenderer.DrawText(e.Graphics, dgvDO.Rows[e.RowIndex].Cells["doc_no"].Value.ToString(), fontGroup,
-                new Rectangle(left + 4, e.RowBounds.Top, 2000, e.RowBounds.Height), Color.Black,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
-            e.Graphics.Restore(state);
+            Rectangle text = dgvDO.GetCellDisplayRectangle(dgvDO.Columns["doc_no"].Index, e.RowIndex, true);
+            text.Width += dgvDO.GetCellDisplayRectangle(dgvDO.Columns["delivery_date"].Index, e.RowIndex, true).Width;
+            text.Inflate(-4, 0);
+            TextRenderer.DrawText(e.Graphics, dgvDO.Rows[e.RowIndex].Cells["doc_no"].Value.ToString(), fontGroup, text, Color.Black,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
         }
 
         // ใบของวันนี้เว็บมักยังไม่มี : ดูย้อนหลังเพื่อได้ยอดจากใบก่อนหน้าของใบสั่งขายเดียวกัน
@@ -771,10 +780,13 @@ namespace SerialPortListener
                 }
             }
 
-            if (rowKind(e.RowIndex) == SaleOrderReportData.RowItem)
+            if (rowKind(e.RowIndex) == SaleOrderReportData.RowSale)
+            {
                 e.CellStyle.Font = fontGroup;
-            if (dgvDO.Columns[e.ColumnIndex].Name == "doc_no")
-                e.CellStyle.Padding = new Padding(rowKind(e.RowIndex) == SaleOrderReportData.RowItem ? 8 : 24, 0, 0, 0);
+                e.CellStyle.BackColor = SaleRowBack;
+            }
+            else if (dgvDO.Columns[e.ColumnIndex].Name == "doc_no")
+                e.CellStyle.Padding = new Padding(20, 0, 0, 0);
 
             // ชั่งเกินที่สั่ง
             decimal remaining;

@@ -131,52 +131,46 @@ namespace SerialPortListener
         }
 
         // ชนิดแถวของหน้าเลือกใบส่งของ (คอลัมน์ row_kind)
-        public const int RowOrder = 0, RowItem = 1, RowSale = 2;
+        public const int RowOrder = 0, RowSale = 1;
 
-        // จัดแบบเดียวกับรายงาน : ใบสั่งขาย -> ชนิดหินพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขใบสั่งขายอยู่ท้ายสุด
-        // แถวชนิดหินใช้คอลัมน์ qty / qty_tot / qty_rem ร่วมกับใบส่งของ ตัวเลขจึงอยู่ตรงกัน
+        // จัดกลุ่มตามรายการของใบสั่งขาย : แถวใบสั่งขาย + หิน + ลูกค้าพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขอยู่ท้ายสุด
+        // แถวใบสั่งขายใช้คอลัมน์ qty / qty_tot / qty_rem ร่วมกับใบส่งของ ตัวเลขจึงอยู่ตรงกัน
         public static DataTable GroupBySaleOrder(DataTable orders)
         {
             DataTable grouped = orders.Clone();
             grouped.Columns.Add("row_kind", typeof(int));
 
-            var sales = orders.Rows.Cast<DataRow>()
+            var items = orders.Rows.Cast<DataRow>()
                 .GroupBy(r => r["sale_no"].ToString())
-                .OrderBy(g => g.Key == "").ThenBy(g => g.Key, StringComparer.Ordinal);
-            foreach (var sale in sales)
+                .OrderBy(g => g.Key == "").ThenBy(g => g.Key, StringComparer.Ordinal)
+                .SelectMany(sale => sale.GroupBy(r => sale.Key == "" ? "" : r["sale_item_id"].ToString()));
+            foreach (var item in items)
             {
-                AddGroupRow(grouped, RowSale, sale.Key == "" ? "ไม่มีเลขใบสั่งขาย"
-                    : sale.Key + "   " + sale.First()["customer_name"]);
-                foreach (var item in sale.GroupBy(r => r["sale_item_id"].ToString()))
+                DataRow first = item.First();
+                DataRow head = grouped.NewRow();
+                head["row_kind"] = RowSale;
+                head["doc_no"] = "ไม่มีเลขใบสั่งขาย";
+                if (first["sale_no"].ToString() != "")
                 {
-                    DataRow first = item.First();
-                    if (sale.Key != "")
-                    {
-                        string unit = first["unit_name"].ToString();
-                        DataRow head = AddGroupRow(grouped, RowItem, first["product_name"] + (unit == "" ? "" : " (" + unit + ")"));
-                        head["qty"] = first["sale_qty"];
-                        head["qty_tot"] = first["so_weighed"];
-                        head["qty_rem"] = first["so_remaining"];
-                        head["so_waiting"] = first["so_waiting"];
-                    }
-                    foreach (DataRow order in item)
-                    {
-                        DataRow row = grouped.Rows.Add(order.ItemArray);
-                        row["row_kind"] = RowOrder;
-                        row["so_waiting"] = DBNull.Value; // ยอดของใบสั่งขาย แสดงที่แถวชนิดหินที่เดียว
-                    }
+                    string unit = first["unit_name"].ToString();
+                    // ลูกค้าอยู่ท้าย : ที่ไม่พอจะถูกตัดก่อน และดูได้จากแถวใบส่งของ
+                    head["doc_no"] = first["sale_no"] + "   " + first["product_name"] +
+                        (unit == "" ? "" : " (" + unit + ")") + "   " + first["customer_name"];
+                    head["qty"] = first["sale_qty"];
+                    head["qty_tot"] = first["so_weighed"];
+                    head["qty_rem"] = first["so_remaining"];
+                    head["so_waiting"] = first["so_waiting"];
+                }
+                grouped.Rows.Add(head);
+
+                foreach (DataRow order in item)
+                {
+                    DataRow row = grouped.Rows.Add(order.ItemArray);
+                    row["row_kind"] = RowOrder;
+                    row["so_waiting"] = DBNull.Value; // ยอดของใบสั่งขาย แสดงที่แถวใบสั่งขายที่เดียว
                 }
             }
             return grouped;
-        }
-
-        private static DataRow AddGroupRow(DataTable table, int kind, string text)
-        {
-            DataRow row = table.NewRow();
-            row["row_kind"] = kind;
-            row["doc_no"] = text;
-            table.Rows.Add(row);
-            return row;
         }
 
         private static object Db(decimal? value)

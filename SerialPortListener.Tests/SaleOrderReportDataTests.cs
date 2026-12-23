@@ -202,7 +202,7 @@ namespace SerialPortListener.Tests
         }
 
         [TestMethod]
-        public void GroupBySaleOrder_LooksLikeTheReport()
+        public void GroupBySaleOrder_OneHeadRowPerItem()
         {
             var table = new DataTable();
             foreach (string name in new[] { "doc_no", "sale_no", "sale_item_id", "customer_name", "product_name", "unit_name" })
@@ -219,10 +219,10 @@ namespace SerialPortListener.Tests
             DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
             CollectionAssert.AreEqual(new[]
             {
-                "2 SO1   ค|||", "1 หิน 3/8|90||", "0 DO3|30|30|",
-                "2 SO2   ข|||", "1 หิน 3/4 (ตัน)|500|380|3", "0 DO2|45|40|", "0 DO5|60|60|",
-                "1 หินคลุก (ตัน)|70|70|1", "0 DO4|20|20|",
-                "2 ไม่มีเลขใบสั่งขาย|||", "0 DO1|10|10|",
+                "1 SO1   หิน 3/8   ค|90||", "0 DO3|30|30|",
+                "1 SO2   หิน 3/4 (ตัน)   ข|500|380|3", "0 DO2|45|40|", "0 DO5|60|60|",
+                "1 SO2   หินคลุก (ตัน)   ข|70|70|1", "0 DO4|20|20|",
+                "1 ไม่มีเลขใบสั่งขาย|||", "0 DO1|10|10|",
             }, grouped.Rows.Cast<DataRow>().Select(r =>
                 r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] + "|" + r["so_waiting"]).ToArray());
         }
