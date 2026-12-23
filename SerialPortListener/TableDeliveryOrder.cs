@@ -69,10 +69,6 @@ namespace SerialPortListener
             // ตั้งใน code ไม่แก้ Designer ; ย้ายด้วย DisplayIndex เพราะ dgvDO_CellFormatting อ้างคอลัมน์ 2, 3 ด้วยลำดับ
             fontGroup = new Font(dgvDO.Font, FontStyle.Bold);
             dgvDO.AllowUserToAddRows = false;
-            dgvDO.Columns.Add(new DataGridViewTextBoxColumn
-            {
-                Name = "so_waiting", DataPropertyName = "so_waiting", ReadOnly = true
-            });
             foreach (DataGridViewColumn column in dgvDO.Columns)
                 column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
 
@@ -82,7 +78,6 @@ namespace SerialPortListener
             setNumberColumn("qty2", "จำนวนสั่ง", at++, "#,##0.00");
             setNumberColumn("qty_tot", "ชั่งแล้ว", at++, "#,##0.00");
             setNumberColumn("qty_rem", "คงเหลือ", at++, "#,##0.00");
-            setNumberColumn("so_waiting", "รอยอดชั่ง (ใบ)", at++, "0");
 
             dgvDO.Columns["doc_no"].Frozen = true; // เลื่อนไปทางขวายังเห็นว่าเป็นใบไหน
             dgvDO.Scroll += (s, e) => dgvDO.Invalidate(); // ข้อความแถวใบสั่งขายอยู่กับที่ ไม่เลื่อนตาม

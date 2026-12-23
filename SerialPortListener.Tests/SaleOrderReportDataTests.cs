@@ -173,7 +173,6 @@ namespace SerialPortListener.Tests
             Assert.AreEqual(500m, row["sale_qty"]);
             Assert.AreEqual(120m, row["so_weighed"]);
             Assert.AreEqual(380m, row["so_remaining"]);
-            Assert.AreEqual(3, row["so_waiting"]);
         }
 
         [TestMethod]
@@ -210,21 +209,21 @@ namespace SerialPortListener.Tests
             foreach (string name in new[] { "sale_qty", "qty", "qty_tot", "qty_rem" })
                 table.Columns.Add(name, typeof(decimal));
             SaleOrderReportData.AddTotalColumns(table);
-            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", null, 10m, 0m, 10m, null, null, null);
-            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 45m, 5m, 40m, 120m, 380m, 3);
-            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, 90m, 30m, 0m, 30m, null, null, null);
-            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", 70m, 20m, 0m, 20m, 0m, 70m, 1);
-            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 60m, 0m, 60m, 120m, 380m, 3);
+            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", null, 10m, 0m, 10m, null, null);
+            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 45m, 5m, 40m, 120m, 380m);
+            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, 90m, 30m, 0m, 30m, null, null);
+            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", 70m, 20m, 0m, 20m, 0m, 70m);
+            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 60m, 0m, 60m, 120m, 380m);
 
             DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
             CollectionAssert.AreEqual(new[]
             {
-                "1 SO1   หิน 3/8   ค|90||", "0 DO3|30|30|",
-                "1 SO2   หิน 3/4 (ตัน)   ข|500|380|3", "0 DO2|45|40|", "0 DO5|60|60|",
-                "1 SO2   หินคลุก (ตัน)   ข|70|70|1", "0 DO4|20|20|",
-                "1 ไม่มีเลขใบสั่งขาย|||", "0 DO1|10|10|",
+                "1 SO1   หิน 3/8   ค|90|", "0 DO3|30|30",
+                "1 SO2   หิน 3/4 (ตัน)   ข|500|380", "0 DO2|45|40", "0 DO5|60|60",
+                "1 SO2   หินคลุก (ตัน)   ข|70|70", "0 DO4|20|20",
+                "1 ไม่มีเลขใบสั่งขาย||", "0 DO1|10|10",
             }, grouped.Rows.Cast<DataRow>().Select(r =>
-                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] + "|" + r["so_waiting"]).ToArray());
+                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"]).ToArray());
         }
     }
 }

@@ -93,7 +93,6 @@ namespace SerialPortListener
         {
             table.Columns.Add("so_weighed", typeof(decimal));
             table.Columns.Add("so_remaining", typeof(decimal));
-            table.Columns.Add("so_waiting", typeof(int));
         }
 
         // คืนจำนวนใบที่มีเลขใบสั่งขายแต่เว็บยังไม่มียอด
@@ -125,7 +124,6 @@ namespace SerialPortListener
                 row["sale_qty"] = Db(item.sale_qty);
                 row["so_weighed"] = item.weighed;
                 row["so_remaining"] = Db(item.remaining);
-                row["so_waiting"] = item.waiting;
             }
             return missing;
         }
@@ -159,7 +157,6 @@ namespace SerialPortListener
                     head["qty"] = first["sale_qty"];
                     head["qty_tot"] = first["so_weighed"];
                     head["qty_rem"] = first["so_remaining"];
-                    head["so_waiting"] = first["so_waiting"];
                 }
                 grouped.Rows.Add(head);
 
@@ -167,7 +164,6 @@ namespace SerialPortListener
                 {
                     DataRow row = grouped.Rows.Add(order.ItemArray);
                     row["row_kind"] = RowOrder;
-                    row["so_waiting"] = DBNull.Value; // ยอดของใบสั่งขาย แสดงที่แถวใบสั่งขายที่เดียว
                 }
             }
             return grouped;
