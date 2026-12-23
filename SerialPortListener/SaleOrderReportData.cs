@@ -131,7 +131,7 @@ namespace SerialPortListener
         // ชนิดแถวของหน้าเลือกใบส่งของ (คอลัมน์ row_kind)
         public const int RowOrder = 0, RowSale = 1;
 
-        // จัดกลุ่มตามรายการของใบสั่งขาย : แถวใบสั่งขาย + หิน + ลูกค้าพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขอยู่ท้ายสุด
+        // จัดกลุ่มตามรายการของใบสั่งขาย : แถวใบสั่งขายพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขอยู่ท้ายสุด
         // แถวใบสั่งขายใช้คอลัมน์ qty / qty_tot / qty_rem ร่วมกับใบส่งของ ตัวเลขจึงอยู่ตรงกัน
         public static DataTable GroupBySaleOrder(DataTable orders)
         {
@@ -150,10 +150,9 @@ namespace SerialPortListener
                 head["doc_no"] = "ไม่มีเลขใบสั่งขาย";
                 if (first["sale_no"].ToString() != "")
                 {
-                    string unit = first["unit_name"].ToString();
-                    // ลูกค้าอยู่ท้าย : ที่ไม่พอจะถูกตัดก่อน และดูได้จากแถวใบส่งของ
-                    head["doc_no"] = first["sale_no"] + "   " + first["product_name"] +
-                        (unit == "" ? "" : " (" + unit + ")") + "   " + first["customer_name"];
+                    foreach (string column in new[] { "sale_no", "product_name", "unit_name", "customer_name" })
+                        head[column] = first[column];
+                    head["doc_no"] = first["sale_no"];
                     head["qty"] = first["sale_qty"];
                     head["qty_tot"] = first["so_weighed"];
                     head["qty_rem"] = first["so_remaining"];

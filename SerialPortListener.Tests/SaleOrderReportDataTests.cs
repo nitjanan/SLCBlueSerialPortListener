@@ -218,12 +218,13 @@ namespace SerialPortListener.Tests
             DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
             CollectionAssert.AreEqual(new[]
             {
-                "1 SO1   หิน 3/8   ค|90|", "0 DO3|30|30",
-                "1 SO2   หิน 3/4 (ตัน)   ข|500|380", "0 DO2|45|40", "0 DO5|60|60",
-                "1 SO2   หินคลุก (ตัน)   ข|70|70", "0 DO4|20|20",
+                "1 SO1|90| หิน 3/8 ค", "0 DO3|30|30",
+                "1 SO2|500|380 หิน 3/4 ข", "0 DO2|45|40", "0 DO5|60|60",
+                "1 SO2|70|70 หินคลุก ข", "0 DO4|20|20",
                 "1 ไม่มีเลขใบสั่งขาย||", "0 DO1|10|10",
             }, grouped.Rows.Cast<DataRow>().Select(r =>
-                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"]).ToArray());
+                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] +
+                ((int)r["row_kind"] == SaleOrderReportData.RowSale && r["sale_no"].ToString() != "" ? " " + r["product_name"] + " " + r["customer_name"] : "")).ToArray());
         }
     }
 }

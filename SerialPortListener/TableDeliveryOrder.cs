@@ -57,39 +57,76 @@ namespace SerialPortListener
             buildDoWarnPanel();
         }
 
-        // ตารางจัดกลุ่มตามใบสั่งขาย : แถวใบสั่งขาย + หิน + ลูกค้าพร้อมยอด -> ใบส่งของ
-        // ยอดของใบสั่งขายมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals)
-        private static readonly Color SaleRowBack = Color.FromArgb(230, 238, 247); // สีเดียวกับรายงาน
+        // ตารางจัดกลุ่มตามใบสั่งขาย : แถบใบสั่งขายพร้อมยอด -> ใบส่งของ (แถวที่เลือก)
+        // ยอดของใบสั่งขายมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals) และอยู่ในแถบเท่านั้น ไม่ปนกับยอดของใบส่งของ
+        private static readonly Color BandBack = Color.FromArgb(241, 244, 248);
+        private static readonly Color BandText = Color.FromArgb(31, 56, 90);
+        private static readonly Color Ink = Color.FromArgb(38, 43, 51);
+        private static readonly Color Muted = Color.FromArgb(120, 128, 140);
+        private static readonly Color SelectBack = Color.FromArgb(204, 226, 250);
+        private const int OrderRowHeight = 27, BandHeight = 28, BandGap = 7;
         private Label lbSaleOrder;
-        private Font fontGroup;
+        private Font fontGrid, fontBold, fontSmall;
         private DataTable ordersShown; // ใบส่งของที่ยังไม่จัดกลุ่ม
 
         private void setupSaleOrderGrid()
         {
-            // ตั้งใน code ไม่แก้ Designer ; ย้ายด้วย DisplayIndex เพราะ dgvDO_CellFormatting อ้างคอลัมน์ 2, 3 ด้วยลำดับ
-            fontGroup = new Font(dgvDO.Font, FontStyle.Bold);
+            // ตั้งใน code ไม่แก้ Designer ; ใช้ไฟล์เดียวกันได้ทั้ง Blue / Pink
+            string family = DoWarnPanel.fontExists("Leelawadee UI") ? "Leelawadee UI" : "Tahoma";
+            fontGrid = new Font(family, 11.25F);
+            fontBold = new Font(family, 11.25F, FontStyle.Bold);
+            fontSmall = new Font(family, 10F);
+
             dgvDO.AllowUserToAddRows = false;
+            dgvDO.AllowUserToResizeRows = false;
+            dgvDO.RowHeadersVisible = false;
+            dgvDO.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dgvDO.MultiSelect = false;
+            dgvDO.BackgroundColor = Color.White;
+            dgvDO.GridColor = Color.FromArgb(232, 235, 240);
+            dgvDO.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
+            dgvDO.RowTemplate.Height = OrderRowHeight;
+            dgvDO.DefaultCellStyle.Font = fontGrid;
+            dgvDO.DefaultCellStyle.ForeColor = Ink;
+            dgvDO.DefaultCellStyle.SelectionBackColor = SelectBack;
+            dgvDO.DefaultCellStyle.SelectionForeColor = Ink;
+            dgvDO.EnableHeadersVisualStyles = false;
+            dgvDO.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            dgvDO.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
+            dgvDO.ColumnHeadersHeight = 34;
+            dgvDO.ColumnHeadersDefaultCellStyle.Font = fontSmall;
+            dgvDO.ColumnHeadersDefaultCellStyle.BackColor = Color.White;
+            dgvDO.ColumnHeadersDefaultCellStyle.ForeColor = Muted;
+            dgvDO.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.White;
+            dgvDO.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
             foreach (DataGridViewColumn column in dgvDO.Columns)
                 column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
 
+            // วันที่ ลูกค้า หิน ซ้ำกับแถบใบสั่งขาย / วันที่ที่เลือก จึงอยู่ถัดไปทางขวา
             int at = 0;
-            setColumn("doc_no", "ใบสั่งขาย / ใบส่งของ", 310, at++);
-            setColumn("delivery_date", "วันที่ส่ง", 100, at++);
-            setNumberColumn("qty2", "จำนวนสั่ง", at++, "#,##0.00");
-            setNumberColumn("qty_tot", "ชั่งแล้ว", at++, "#,##0.00");
-            setNumberColumn("qty_rem", "คงเหลือ", at++, "#,##0.00");
+            setColumn("doc_no", "ใบส่งของ", 190, at++);
+            setNumberColumn("qty2", "จำนวนสั่ง", at++);
+            setNumberColumn("qty_tot", "ชั่งแล้ว", at++);
+            setNumberColumn("qty_rem", "คงเหลือ", at++);
+            setNumberColumn("car_customer_rem", "รับเองเหลือ (เที่ยว)", at++);
+            setNumberColumn("car_company_rem", "ส่งให้เหลือ (เที่ยว)", at++);
+            setColumn("site_name", "หน้างาน", 340, at++);
+            setColumn("customer_code", "รหัสลูกค้า", 100, at++);
+            dgvDO.Columns["doc_no"].DefaultCellStyle.Padding = new Padding(20, 0, 0, 0);
+            dgvDO.Columns["doc_no"].HeaderCell.Style.Padding = new Padding(20, 0, 0, 0);
+            dgvDO.Columns["site_name"].DefaultCellStyle.Padding = new Padding(24, 0, 0, 0);
+            dgvDO.Columns["site_name"].HeaderCell.Style.Padding = new Padding(24, 0, 0, 0);
 
             dgvDO.Columns["doc_no"].Frozen = true; // เลื่อนไปทางขวายังเห็นว่าเป็นใบไหน
-            dgvDO.Scroll += (s, e) => dgvDO.Invalidate(); // ข้อความแถวใบสั่งขายอยู่กับที่ ไม่เลื่อนตาม
-
+            dgvDO.Scroll += (s, e) => dgvDO.Invalidate(); // แถบใบสั่งขายอยู่กับที่ ไม่เลื่อนตาม
             dgvDO.CellPainting += dgvDO_CellPainting;
             dgvDO.RowPostPaint += dgvDO_RowPostPaint;
 
-            // แถวใบสั่งขายทำให้ตารางกว้างและยาวขึ้น : ขยายหน้าต่างเท่าที่จอมี
+            // ขยายหน้าต่างเท่าที่จอมี
             label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             Size screen = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
-            Size extra = new Size(Math.Max(0, Math.Min(100, screen.Width - Width)), Math.Max(0, Math.Min(240, screen.Height - Height)));
+            Size extra = new Size(Math.Max(0, Math.Min(60, screen.Width - Width)), Math.Max(0, Math.Min(300, screen.Height - Height)));
             Size += extra;
             dgvDO.Size += extra;
 
@@ -112,11 +149,10 @@ namespace SerialPortListener
             column.DisplayIndex = position;
         }
 
-        private void setNumberColumn(string name, string header, int position, string format)
+        private void setNumberColumn(string name, string header, int position)
         {
-            setColumn(name, header, 100, position);
+            setColumn(name, header, name.StartsWith("car_") ? 145 : 110, position);
             dgvDO.Columns[name].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dgvDO.Columns[name].DefaultCellStyle.Format = format;
             dgvDO.Columns[name].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
         }
 
@@ -141,6 +177,10 @@ namespace SerialPortListener
             ordersShown = orders;
             dgvDO.DataSource = SaleOrderReportData.GroupBySaleOrder(orders);
 
+            foreach (DataGridViewRow row in dgvDO.Rows)
+                if (rowKind(row.Index) == SaleOrderReportData.RowSale)
+                    row.Height = BandGap + BandHeight;
+
             DataGridViewRow select = null;
             foreach (DataGridViewRow row in dgvDO.Rows)
             {
@@ -159,33 +199,57 @@ namespace SerialPortListener
             dgvDO.HorizontalScrollingOffset = left;
         }
 
-        // แถวใบสั่งขาย : ข้อความยาวข้ามไปถึงช่องวันที่ส่ง (ว่างอยู่) จึงวาดสองช่องนี้เอง
-        private bool isSaleText(int rowIndex, int columnIndex)
-        {
-            return rowIndex >= 0 && columnIndex >= 0 && rowKind(rowIndex) == SaleOrderReportData.RowSale
-                && dgvDO.Columns[columnIndex].DisplayIndex <= 1;
-        }
-
+        // แถบใบสั่งขายวาดเองทั้งแถวใน RowPostPaint
         private void dgvDO_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
         {
-            if (!isSaleText(e.RowIndex, e.ColumnIndex))
-                return;
-            using (var back = new SolidBrush(SaleRowBack))
-                e.Graphics.FillRectangle(back, e.CellBounds);
-            using (var line = new Pen(dgvDO.GridColor))
-                e.Graphics.DrawLine(line, e.CellBounds.Left, e.CellBounds.Bottom - 1, e.CellBounds.Right, e.CellBounds.Bottom - 1);
-            e.Handled = true;
+            if (e.RowIndex >= 0 && rowKind(e.RowIndex) == SaleOrderReportData.RowSale)
+                e.Handled = true;
         }
 
+        //  SO2611-000096  หินฝุ่น  หจก. เคพีเอ็น วัสดุ          สั่ง 1,500.00   ชั่งแล้ว 42.28   คงเหลือ 1,457.72 ตัน
         private void dgvDO_RowPostPaint(object sender, DataGridViewRowPostPaintEventArgs e)
         {
-            if (rowKind(e.RowIndex) != SaleOrderReportData.RowSale)
+            DataRowView row = dgvDO.Rows[e.RowIndex].DataBoundItem as DataRowView;
+            if (rowKind(row) != SaleOrderReportData.RowSale)
                 return;
-            Rectangle text = dgvDO.GetCellDisplayRectangle(dgvDO.Columns["doc_no"].Index, e.RowIndex, true);
-            text.Width += dgvDO.GetCellDisplayRectangle(dgvDO.Columns["delivery_date"].Index, e.RowIndex, true).Width;
-            text.Inflate(-4, 0);
-            TextRenderer.DrawText(e.Graphics, dgvDO.Rows[e.RowIndex].Cells["doc_no"].Value.ToString(), fontGroup, text, Color.Black,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            Rectangle all = new Rectangle(dgvDO.DisplayRectangle.Left, e.RowBounds.Top, dgvDO.DisplayRectangle.Width, e.RowBounds.Height);
+            Rectangle band = new Rectangle(all.Left, all.Top + BandGap, all.Width, BandHeight);
+            e.Graphics.FillRectangle(Brushes.White, all);
+            using (var back = new SolidBrush(BandBack))
+                e.Graphics.FillRectangle(back, band);
+
+            int right = band.Right - 12;
+            if (row["sale_no"].ToString() != "")
+            {
+                right = bandText(e.Graphics, row["unit_name"].ToString(), fontSmall, Muted, right - 44, 44, band, false);
+                right = bandTotal(e.Graphics, "คงเหลือ", row["qty_rem"], fontBold, right, band);
+                right = bandTotal(e.Graphics, "ชั่งแล้ว", row["qty_tot"], fontGrid, right, band);
+                right = bandTotal(e.Graphics, "สั่ง", row["qty"], fontGrid, right, band);
+            }
+
+            int left = band.Left + 8;
+            bandText(e.Graphics, row["doc_no"].ToString(), fontBold, BandText, left, 135, band, false);
+            bandText(e.Graphics, row["product_name"].ToString(), fontBold, BandText, left + 135, 105, band, false);
+            bandText(e.Graphics, row["customer_name"].ToString(), fontGrid, Ink, left + 240, right - left - 250, band, false);
+        }
+
+        // ความกว้างคงที่ ตัวเลขของทุกแถบจึงตรงกัน ; คืนขอบซ้าย
+        private int bandTotal(Graphics g, string label, object value, Font font, int right, Rectangle band)
+        {
+            decimal number;
+            bool known = decimal.TryParse(value.ToString(), out number);
+            right = bandText(g, known ? number.ToString("#,##0.00") : "-", font,
+                !known ? Muted : number < 0 ? Color.Red : Ink, right - 90, 90, band, true);
+            return bandText(g, label, fontSmall, Muted, right - 62, 62, band, true);
+        }
+
+        private static int bandText(Graphics g, string text, Font font, Color color, int left, int width, Rectangle band, bool toRight)
+        {
+            if (width > 0)
+                TextRenderer.DrawText(g, text, font, new Rectangle(left, band.Top, width, band.Height), color,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
+                    TextFormatFlags.EndEllipsis | (toRight ? TextFormatFlags.Right : TextFormatFlags.Left));
+            return left;
         }
 
         // ใบของวันนี้เว็บมักยังไม่มี : ดูย้อนหลังเพื่อได้ยอดจากใบก่อนหน้าของใบสั่งขายเดียวกัน
@@ -768,46 +832,24 @@ namespace SerialPortListener
                         if (redCustomer || redStone)
                         {
                             e.CellStyle.ForeColor = MissText;
-                            e.CellStyle.SelectionForeColor = Color.FromArgb(255, 205, 200);
+                            e.CellStyle.SelectionForeColor = MissText;
                         }
                         gridRow.Cells[e.ColumnIndex].ToolTipText = missing + " ยังเลือกใบส่งของนี้ไม่ได้";
                     }
                 }
             }
 
-            if (rowKind(e.RowIndex) == SaleOrderReportData.RowSale)
+            // ตัวเลข : 0 = "-" สีจาง ให้เห็นเฉพาะช่องที่มีค่า ; ติดลบ (ชั่งเกิน) = แดง
+            string name = e.RowIndex < 0 ? "" : dgvDO.Columns[e.ColumnIndex].Name;
+            bool trips = name == "car_customer_rem" || name == "car_company_rem";
+            decimal number;
+            if ((trips || name == "qty2" || name == "qty_tot" || name == "qty_rem")
+                && e.Value != null && decimal.TryParse(e.Value.ToString(), out number))
             {
-                e.CellStyle.Font = fontGroup;
-                e.CellStyle.BackColor = SaleRowBack;
-            }
-            else if (dgvDO.Columns[e.ColumnIndex].Name == "doc_no")
-                e.CellStyle.Padding = new Padding(20, 0, 0, 0);
-
-            // ชั่งเกินที่สั่ง
-            decimal remaining;
-            if (dgvDO.Columns[e.ColumnIndex].Name == "qty_rem" && e.Value != null
-                && decimal.TryParse(e.Value.ToString(), out remaining) && remaining < 0)
-            {
-                e.CellStyle.ForeColor = Color.Red;
-                e.CellStyle.SelectionForeColor = Color.Red;
-            }
-
-            // ตรวจเฉพาะ column 4 และ 5
-            if (e.ColumnIndex == 2 || e.ColumnIndex == 3)
-            {
-                if (e.Value != null)
-                {
-                    decimal value;
-
-                    if (decimal.TryParse(e.Value.ToString(), out value))
-                    {
-                        if (value == 0)
-                        {
-                            e.CellStyle.ForeColor = Color.Red;
-                            e.CellStyle.SelectionForeColor = Color.Red;
-                        }
-                    }
-                }
+                e.Value = number == 0 ? "-" : number.ToString(trips ? "#,##0" : "#,##0.00");
+                e.FormattingApplied = true;
+                if (number <= 0)
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = number < 0 ? Color.Red : Muted;
             }
         }
 
