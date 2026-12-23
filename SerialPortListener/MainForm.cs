@@ -397,8 +397,9 @@ namespace SerialPortListener
         {
             lbCompanyCode.Text = Company.Code;
             /* autoComplete ผู้ตัก */
-            autoCompleteSettingCompany(tbScoopId, "รหัสผู้ตัก", "base_scoop");
-            autoCompleteSettingCompany(tbScoopName, "ชื่อผู้ตัก", "base_scoop");
+            fillScoopChoices();
+            SearchCombo.Attach(tbScoopId, () => scoopChoices, pickScoop);
+            SearchCombo.Attach(tbScoopName, () => scoopChoices, pickScoop);
 
             /* autoComplete ผู้ชั่ง */
             autoCompleteSetting(tbScaleId, "username", "users");
@@ -4353,33 +4354,37 @@ namespace SerialPortListener
         }
 
         /* autoComplete Setting */
-        private void autoCompleteSettingCompany(TextBox tb, string field, string tableName)
+        private readonly List<string> scoopChoices = new List<string>(); // "รหัส : ชื่อ" ผู้ตักของบริษัท
+
+        private void fillScoopChoices()
         {
-            tb.AutoCompleteMode = AutoCompleteMode.Suggest;
-            tb.AutoCompleteSource = AutoCompleteSource.CustomSource;
-            AutoCompleteStringCollection coll = new AutoCompleteStringCollection();
+            scoopChoices.Clear();
 
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT * FROM public." + tableName + " where company = '" + Company.Code + "' ";
+            pgCommand.CommandText = "SELECT รหัสผู้ตัก, ชื่อผู้ตัก FROM public.base_scoop where company = '" + Company.Code + "' ORDER BY รหัสผู้ตัก";
             try
             {
                 dl.connect();
                 OdbcDataReader reader = pgCommand.ExecuteReader();
                 while (reader.Read())
                 {
-                    string rdStr = reader[field].ToString().Trim();
-                    if (!string.IsNullOrEmpty(rdStr))
-                    {
-                        coll.Add(rdStr);
-                    }
+                    string id = reader["รหัสผู้ตัก"].ToString().Trim();
+                    if (id != "")
+                        scoopChoices.Add(id + " : " + reader["ชื่อผู้ตัก"].ToString().Trim());
                 }
             }
             catch (Exception)
             {
             }
-            tb.AutoCompleteCustomSource = coll;
             dl.close();
+        }
+
+        private void pickScoop(string choice)
+        {
+            int colon = choice.IndexOf(" : ");
+            tbScoopId.Text = choice.Substring(0, colon);
+            tbScoopName.Text = choice.Substring(colon + 3);
         }
 
         /* autoComplete Setting Weight Type*/
@@ -6446,11 +6451,13 @@ namespace SerialPortListener
 
         private void tbScoopId_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(tbScoopId);
             LoadScoopById();
         }
 
         private void tbScoopName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(tbScoopName);
             LoadScoopByName();
         }
 
@@ -6459,6 +6466,8 @@ namespace SerialPortListener
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true; // prevent beep
+                if (!SearchCombo.Choose(tbScoopId))
+                    return; // เจอหลายคน รอให้เลือกก่อน
                 LoadScoopById();
                 this.SelectNextControl((Control)sender, true, true, true, true);
             }
@@ -6469,6 +6478,8 @@ namespace SerialPortListener
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true; // prevent beep
+                if (!SearchCombo.Choose(tbScoopName))
+                    return; // เจอหลายคน รอให้เลือกก่อน
                 LoadScoopByName();
                 this.SelectNextControl((Control)sender, true, true, true, true);
             }
@@ -6482,8 +6493,7 @@ namespace SerialPortListener
                 await ucBackup.DownloadSettingAsync(this);
 
                 /* autoComplete ผู้ตัก */
-                autoCompleteSettingCompany(tbScoopId, "รหัสผู้ตัก", "base_scoop");
-                autoCompleteSettingCompany(tbScoopName, "ชื่อผู้ตัก", "base_scoop");
+                fillScoopChoices();
 
                 /* autoComplete โรงโม่ */
                 //autoCompleteSettingWeightType(tbMillId, "รหัสโรงโม่", "base_mill");

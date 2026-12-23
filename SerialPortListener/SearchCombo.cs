@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 namespace SerialPortListener
 {
-    // ค้นหาใน ComboBox ที่มีรายการมาก (ลูกค้า ฯลฯ) ใช้ร่วมกันทุกหน้า
+    // ค้นหาในช่องที่มีรายการมาก (ลูกค้า ผู้ตัก ฯลฯ) ใช้ร่วมกันทุกหน้า
     public static class SearchCombo
     {
         private const int MaxFound = 200;
@@ -42,14 +42,21 @@ namespace SerialPortListener
             return first;
         }
 
-        // รายการที่ตรงกับข้อความทั้งชื่อ (เช่น "หินผุ" ไม่ใช่ "หินผุ(ดิน)") ; ไม่มีหรือไม่รู้ว่าอันไหน = null
+        // รายการที่ตรงกับข้อความทั้งรหัสหรือทั้งชื่อ (เช่น "หินผุ" ไม่ใช่ "หินผุ(ดิน)") ; ไม่มีหรือไม่รู้ว่าอันไหน = null
         public static string Exact(IEnumerable<string> choices, string text)
         {
             string key = Key(text ?? "");
             if (key == "")
                 return null;
-            List<string> same = choices.Where(c => ChoiceKey(c) == key).Distinct().ToList();
+            List<string> same = choices.Where(c => IsWhole(ChoiceKey(c), key)).Distinct().ToList();
             return same.Count == 1 ? same[0] : same.FirstOrDefault(c => c == text.Trim());
+        }
+
+        private static bool IsWhole(string choiceKey, string key)
+        {
+            int colon = choiceKey.IndexOf(':');
+            return choiceKey == key
+                || (colon > 0 && (choiceKey.Substring(0, colon) == key || choiceKey.Substring(colon + 1) == key));
         }
 
         // key = "รหัส:ชื่อ"
@@ -90,7 +97,7 @@ namespace SerialPortListener
                 .Replace("\u0E40\u0E40", "\u0E41").ToString(); // เ สองตัว = แ
         }
 
-        private static readonly ConditionalWeakTable<ComboBox, Popup> popups = new ConditionalWeakTable<ComboBox, Popup>();
+        private static readonly ConditionalWeakTable<Control, Popup> popups = new ConditionalWeakTable<Control, Popup>();
 
         // เรียกจาก TextUpdate : แสดงรายการที่ตรงกับข้อความที่พิมพ์
         public static void Filter(ComboBox cb, List<string> all)
@@ -108,7 +115,7 @@ namespace SerialPortListener
                 }
                 cb.Select(Math.Min(caret, text.Length), 0);
             }
-            popups.GetValue(cb, c => new Popup(c)).Search(all);
+            popups.GetValue(cb, c => new Popup(c, null)).Search(all);
         }
 
         // ช่องที่รายการอยู่ใน ComboBox เอง (อาจเป็น object ที่มีรหัส)
@@ -117,19 +124,50 @@ namespace SerialPortListener
             Filter(cb, cb.Items.Cast<object>().Select(i => i.ToString()).ToList());
         }
 
-        // เรียกต้น Leave : เลือกแถวที่เลื่อนไว้ หรือรายเดียวที่เจอ ก่อนอ่านค่า
-        public static void Finish(ComboBox cb)
+        // ช่องข้อความธรรมดา : picked รับรายการที่เลือกไปใส่ช่องเอง ; ช่องว่าง คลิกหรือกดลูกศรลงเห็นทั้งหมด
+        // ผู้เรียกจัดการปุ่ม Enter เองด้วย Choose
+        public static void Attach(TextBox tb, Func<List<string>> all, Action<string> picked)
         {
             Popup popup;
-            if (popups.TryGetValue(cb, out popup))
+            if (popups.TryGetValue(tb, out popup))
+                return; // โหลดค่าตั้งต้นใหม่ : ผูกไว้แล้ว
+            popup = popups.GetValue(tb, c => new Popup(c, picked));
+            tb.TextChanged += (s, e) =>
+            {
+                if (tb.Focused && tb.Modified) // Modified = ผู้ใช้พิมพ์ ไม่ใช่โปรแกรมใส่ค่า
+                    popup.Search(all());
+            };
+            tb.Click += (s, e) => { if (tb.Text == "" && !tb.ReadOnly) popup.ShowAll(all()); };
+            tb.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode != Keys.Down || tb.Text != "" || tb.ReadOnly || popup.Visible)
+                    return;
+                popup.ShowAll(all());
+                e.Handled = true;
+            };
+        }
+
+        // เรียกต้น Leave : เลือกแถวที่เลื่อนไว้ หรือรายเดียวที่เจอ ก่อนอ่านค่า
+        public static void Finish(Control box)
+        {
+            Popup popup;
+            if (popups.TryGetValue(box, out popup))
                 popup.Finish();
+        }
+
+        // เหมือน Finish แต่ถ้ายังไม่รู้ว่ารายการไหน คืน false และเปิดรายการค้างไว้ให้เลือก
+        public static bool Choose(Control box)
+        {
+            Popup popup;
+            return !popups.TryGetValue(box, out popup) || popup.Choose();
         }
 
         // รายการใต้ช่อง แทนรายการของ ComboBox ซึ่งเปิดช้า กระพริบ และแก้ข้อความที่พิมพ์
         // ไม่รับ focus : พิมพ์ต่อในช่องได้ตลอด ; รายการใน ComboBox ไม่ถูกแตะ กดลูกศรยังเห็นทั้งหมด
         private class Popup : Form
         {
-            private readonly ComboBox cb;
+            private readonly Control cb;
+            private readonly Action<string> picked; // null = ComboBox เลือกแถวให้เอง
             private readonly PickList list = new PickList();
             // ให้ตัวอักษรขึ้นก่อน แล้วค้นครั้งเดียวเมื่อพิมพ์ติดกันหลายตัว
             private readonly Timer delay = new Timer { Interval = 60 };
@@ -137,9 +175,10 @@ namespace SerialPortListener
             private List<string> all;
             private string searchText; // ข้อความที่พิมพ์ล่าสุด
 
-            public Popup(ComboBox cb)
+            public Popup(Control cb, Action<string> picked)
             {
                 this.cb = cb;
+                this.picked = picked;
                 FormBorderStyle = FormBorderStyle.None;
                 ShowInTaskbar = false;
                 StartPosition = FormStartPosition.Manual;
@@ -151,7 +190,9 @@ namespace SerialPortListener
                 list.Picked += Pick;
                 cb.KeyDown += OnKeyDown;
                 cb.MouseWheel += OnWheel;
-                cb.DropDown += (s, e) => HideList();
+                var combo = cb as ComboBox;
+                if (combo != null)
+                    combo.DropDown += (s, e) => HideList();
                 cb.LostFocus += (s, e) =>
                 {
                     // รอให้ Leave เรียก Finish ก่อน
@@ -184,6 +225,12 @@ namespace SerialPortListener
                 searchText = cb.Text;
                 delay.Stop();
                 delay.Start();
+            }
+
+            public void ShowAll(List<string> choices)
+            {
+                all = choices;
+                ShowFound(all.Take(MaxFound).ToList());
             }
 
             private void SearchNow()
@@ -230,8 +277,12 @@ namespace SerialPortListener
                 System.Drawing.Rectangle box = cb.RectangleToScreen(cb.ClientRectangle);
                 System.Drawing.Rectangle screen = Screen.FromControl(cb).WorkingArea;
                 int top = box.Bottom + height > screen.Bottom && box.Top - height >= screen.Top ? box.Top - height : box.Bottom;
-                SetBounds(box.Left, top, cb.Width, height);
-                list.SetBounds(0, 0, cb.Width, height);
+                int width = cb.Width;
+                if (picked != null) // ช่องรหัสแคบกว่ารายการ "รหัส : ชื่อ"
+                    width = Math.Max(width, SystemInformation.VerticalScrollBarWidth + 8
+                        + list.Items.Cast<string>().Max(i => TextRenderer.MeasureText(i, list.Font).Width));
+                SetBounds(box.Left, top, width, height);
+                list.SetBounds(0, 0, width, height);
             }
 
             // หน้าต่างหลักย้ายหรือถูกสลับไปโปรแกรมอื่น : ปิดรายการ
@@ -254,18 +305,27 @@ namespace SerialPortListener
 
             public void Finish()
             {
+                Choose();
+                searchText = null;
+                HideList();
+            }
+
+            public bool Choose()
+            {
                 SearchNow(); // พิมพ์แล้วออกจากช่องทันที
-                int row = !Visible ? -1 : list.SelectedIndex >= 0 ? list.SelectedIndex : list.Items.Count == 1 ? 0 : -1;
+                bool blank = cb.Text.Trim() == "";
+                int row = !Visible ? -1 : list.SelectedIndex >= 0 ? list.SelectedIndex : list.Items.Count == 1 && !blank ? 0 : -1;
                 // เฉพาะข้อความที่พิมพ์เอง : ข้อความที่โปรแกรมใส่ (เช่นจากใบส่งของ) ห้ามเลือกแถวให้
                 bool typed = searchText != null && searchText == cb.Text;
-                searchText = null;
                 string exact = row < 0 && typed ? Exact(all, cb.Text) : null;
                 if (row >= 0)
                     Pick(row);
                 else if (exact != null)
                     Pick(exact);
-                else
-                    HideList();
+                else if (Visible && !blank)
+                    return false;
+                searchText = null;
+                return true;
             }
 
             private void Pick(int row)
@@ -276,11 +336,18 @@ namespace SerialPortListener
             private void Pick(string choice)
             {
                 HideList();
-                int index = cb.Items.Cast<object>().ToList().FindIndex(i => i.ToString() == choice);
+                if (picked != null)
+                {
+                    picked(choice);
+                    ((TextBox)cb).Select(cb.Text.Length, 0);
+                    return;
+                }
+                var combo = (ComboBox)cb;
+                int index = combo.Items.Cast<object>().ToList().FindIndex(i => i.ToString() == choice);
                 if (index >= 0)
-                    cb.SelectedIndex = index;
-                cb.Text = choice;
-                cb.Select(choice.Length, 0);
+                    combo.SelectedIndex = index;
+                combo.Text = choice;
+                combo.Select(choice.Length, 0);
             }
 
             private void OnKeyDown(object sender, KeyEventArgs e)
@@ -296,7 +363,10 @@ namespace SerialPortListener
                     case Keys.Up: row--; break;
                     case Keys.PageDown: row += VisibleRows - 1; break;
                     case Keys.PageUp: row -= VisibleRows - 1; break;
-                    case Keys.Enter: Finish(); Eat(e); return;
+                    case Keys.Enter:
+                        if (picked != null)
+                            return; // ผู้เรียกจัดการเอง
+                        Finish(); Eat(e); return;
                     case Keys.Escape: HideList(); Eat(e); return;
                     default: return;
                 }

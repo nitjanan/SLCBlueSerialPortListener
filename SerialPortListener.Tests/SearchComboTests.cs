@@ -71,6 +71,17 @@ namespace SerialPortListener.Tests
         }
 
         [TestMethod]
+        public void Exact_FindsWholeCodeOrWholeName()
+        {
+            var scoops = new[] { "76TK : ธงชัย อ่อนแอ่น", "EDTK : ธงชัย", "27TK : ปราณี  ด้วงดำ", "027T : สมชาย", "1T : สมชาย" };
+            Assert.AreEqual("EDTK : ธงชัย", SearchCombo.Exact(scoops, "ธงชัย"));
+            Assert.AreEqual("027T : สมชาย", SearchCombo.Exact(scoops, "027t"));
+            Assert.AreEqual("27TK : ปราณี  ด้วงดำ", SearchCombo.Match(scoops, "27tk")[0]);
+            Assert.IsNull(SearchCombo.Exact(scoops, "27T"));
+            Assert.IsNull(SearchCombo.Exact(scoops, "สมชาย")); // ชื่อซ้ำ ไม่รู้ว่าคนไหน
+        }
+
+        [TestMethod]
         public void Exact_FindsWholeNameOnly()
         {
             Assert.AreEqual("หินผุ", SearchCombo.Exact(Stones, "หินผุ"));
