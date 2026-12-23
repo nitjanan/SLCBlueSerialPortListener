@@ -183,7 +183,14 @@ namespace SerialPortListener
                     car_customer_tot = EXCLUDED.car_customer_tot,
                     qty = EXCLUDED.qty,
                     qty_tot = EXCLUDED.qty_tot,
-                    status = EXCLUDED.status
+                    status = EXCLUDED.status,
+                    -- web app อาจยังไม่มีชื่อตอนดึงครั้งแรก: เติมเฉพาะช่องที่ในเครื่องยังว่าง ไม่ทับของเดิม
+                    customer_code = COALESCE(NULLIF(delivery_order.customer_code, ''), EXCLUDED.customer_code),
+                    customer_name = COALESCE(NULLIF(delivery_order.customer_name, ''), EXCLUDED.customer_name),
+                    customer_address = COALESCE(NULLIF(delivery_order.customer_address, ''), EXCLUDED.customer_address),
+                    product_code = COALESCE(NULLIF(delivery_order.product_code, ''), EXCLUDED.product_code),
+                    product_name = COALESCE(NULLIF(delivery_order.product_name, ''), EXCLUDED.product_name),
+                    unit_name = COALESCE(NULLIF(delivery_order.unit_name, ''), EXCLUDED.unit_name)
             ";
 
             pgCommand.Parameters.AddWithValue("", docNo);
