@@ -53,7 +53,87 @@ namespace SerialPortListener
             InitializeComponent();
             dl = new Datalayer();
             mainForm = parent;
+            addSaleOrderColumns();
             buildDoWarnPanel();
+        }
+
+        // ใบสั่งขายของใบส่งของ ต่อจาก "ยอดคงเหลือ(หิน)" ; ยอดมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals)
+        private Label lbSaleOrder;
+
+        private void addSaleOrderColumns()
+        {
+            // เพิ่มท้าย Columns แล้วย้ายด้วย DisplayIndex : dgvDO_CellFormatting อ้างคอลัมน์ 2, 3 ด้วยลำดับ
+            int at = dgvDO.Columns["qty_rem"].DisplayIndex;
+            int width = 0;
+            foreach (DataGridViewColumn column in new[]
+            {
+                saleOrderColumn("sale_no", "ใบสั่งขาย", 125, null),
+                saleOrderColumn("sale_qty", "สั่ง\n(ใบสั่งขาย)", 115, "#,##0.00"),
+                saleOrderColumn("so_weighed", "ชั่งแล้ว\n(ใบสั่งขาย)", 115, "#,##0.00"),
+                saleOrderColumn("so_remaining", "คงเหลือ\n(ใบสั่งขาย)", 115, "#,##0.00"),
+                saleOrderColumn("so_waiting", "รอยอดชั่ง\n(ใบ)", 105, null),
+            })
+            {
+                dgvDO.Columns.Add(column);
+                column.DisplayIndex = ++at;
+                width += column.Width;
+            }
+
+            // ขยายหน้าต่างให้เห็นคอลัมน์ใหม่เท่าที่จอมี ; จอเล็กเลื่อนดูด้านขวา
+            label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            int extra = Math.Max(0, Math.Min(width, Screen.FromPoint(Cursor.Position).WorkingArea.Width - Width));
+            Width += extra;
+            dgvDO.Width += extra;
+
+            lbSaleOrder = new Label
+            {
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Bounds = new Rectangle(btSelect.Right + 16, btSelect.Top, dgvDO.Right - btSelect.Right - 16, btSelect.Height),
+                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+                ForeColor = Color.DimGray,
+            };
+            Controls.Add(lbSaleOrder);
+        }
+
+        private static DataGridViewColumn saleOrderColumn(string name, string header, int width, string format)
+        {
+            var column = new DataGridViewTextBoxColumn
+            {
+                Name = name, DataPropertyName = name, HeaderText = header, Width = width, ReadOnly = true
+            };
+            if (name != "sale_no")
+                column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            if (format != null)
+                column.DefaultCellStyle.Format = format;
+            return column;
+        }
+
+        // ใบของวันนี้เว็บมักยังไม่มี : ดูย้อนหลังเพื่อได้ยอดจากใบก่อนหน้าของใบสั่งขายเดียวกัน
+        private const int SaleOrderDays = 60;
+
+        // ดึงนอก UI thread : เลือกใบส่งของได้ทันทีไม่ต้องรอ ; ดึงไม่ได้ก็ยังเลือกได้
+        private async void loadSaleOrderTotals(DataTable dt, DateTime date)
+        {
+            lbSaleOrder.ForeColor = Color.DimGray;
+            lbSaleOrder.Text = "กำลังดึงยอดใบสั่งขาย...";
+            try
+            {
+                List<SaleOrderReportItem> items = await Task.Run(() =>
+                    SaleOrderReportApi.FetchAsync(new Datalayer(), date.AddDays(-SaleOrderDays), date, "", ""));
+                if (IsDisposed || dgvDO.DataSource != dt)
+                    return; // กดค้นหาใหม่แล้ว
+                int missing = SaleOrderReportData.FillTotals(dt, items);
+                lbSaleOrder.Text = missing == 0 ? "" : "ยอดใบสั่งขายที่ว่าง " + missing + " ใบ : web app ยังไม่มีใบส่งของของใบสั่งขายนี้";
+            }
+            catch (Exception ex)
+            {
+                if (IsDisposed || dgvDO.DataSource != dt)
+                    return;
+                lbSaleOrder.ForeColor = MissText;
+                lbSaleOrder.Text = "ดึงยอดใบสั่งขายไม่ได้ : " + ex.GetBaseException().Message;
+            }
         }
 
         private void buildDoWarnPanel()
@@ -616,6 +696,13 @@ namespace SerialPortListener
                 }
             }
 
+            // ชั่งเกินที่สั่งในใบสั่งขาย
+            if (dgvDO.Columns[e.ColumnIndex].Name == "so_remaining" && e.Value is decimal && (decimal)e.Value < 0)
+            {
+                e.CellStyle.ForeColor = Color.Red;
+                e.CellStyle.SelectionForeColor = Color.Red;
+            }
+
             // ตรวจเฉพาะ column 4 และ 5
             if (e.ColumnIndex == 2 || e.ColumnIndex == 3)
             {
@@ -767,8 +854,10 @@ namespace SerialPortListener
                     {
                         DataTable dt = new DataTable();
                         adt.Fill(dt);
+                        SaleOrderReportData.AddTotalColumns(dt);
                         dgvDO.DataSource = dt;
                         showDoMissingWarn(dt);
+                        loadSaleOrderTotals(dt, dateMainForm);
                     }
                 }
             }

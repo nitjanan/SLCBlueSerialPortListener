@@ -138,5 +138,66 @@ namespace SerialPortListener.Tests
             Assert.AreEqual("ฝ่ายขายยกเลิก แต่ชั่งแล้ว", t.Rows[0]["do_status"]);
             Assert.AreEqual("", t.Rows[1]["do_status"]);
         }
+
+        private static DataTable DeliveryOrders(params object[][] rows)
+        {
+            var table = new DataTable();
+            table.Columns.Add("doc_no", typeof(string));
+            table.Columns.Add("sale_no", typeof(string));
+            table.Columns.Add("sale_item_id", typeof(string));
+            table.Columns.Add("sale_qty", typeof(decimal));
+            SaleOrderReportData.AddTotalColumns(table);
+            foreach (object[] row in rows)
+                table.Rows.Add(row);
+            return table;
+        }
+
+        private static SaleOrderReportItem Totals(string saleNo, string itemId, params string[] docs)
+        {
+            SaleOrderReportItem item = Item(1, saleNo, "หิน 3/4", 500m, docs);
+            item.sale_item_id = itemId;
+            item.weighed = 120m;
+            item.remaining = 380m;
+            item.waiting = 3;
+            return item;
+        }
+
+        [TestMethod]
+        public void FillTotals_ByDocNo_FillsBlankSaleNo()
+        {
+            DataTable table = DeliveryOrders(new object[] { "DO1", null, null, null });
+            Assert.AreEqual(0, SaleOrderReportData.FillTotals(table, new[] { Totals("SO1", "7", "DO1") }));
+            DataRow row = table.Rows[0];
+            Assert.AreEqual("SO1", row["sale_no"]);
+            Assert.AreEqual(500m, row["sale_qty"]);
+            Assert.AreEqual(120m, row["so_weighed"]);
+            Assert.AreEqual(380m, row["so_remaining"]);
+            Assert.AreEqual(3, row["so_waiting"]);
+        }
+
+        [TestMethod]
+        public void FillTotals_DocNotOnWebYet_UsesSameItemOnly()
+        {
+            DataTable table = DeliveryOrders(
+                new object[] { "DO2", "SO1", "7", 500m },
+                new object[] { "DO3", "SO1", "8", 90m });
+            Assert.AreEqual(1, SaleOrderReportData.FillTotals(table, new[] { Totals("SO1", "7", "DO1") }));
+            Assert.AreEqual(380m, table.Rows[0]["so_remaining"]);
+            Assert.AreEqual(DBNull.Value, table.Rows[1]["so_remaining"]);
+            Assert.AreEqual(90m, table.Rows[1]["sale_qty"]);
+        }
+
+        [TestMethod]
+        public void FillTotals_UnknownSaleQty_LeavesRemainingBlank()
+        {
+            SaleOrderReportItem item = Totals("SO1", "7", "DO1");
+            item.sale_qty = null;
+            item.remaining = null;
+            DataTable table = DeliveryOrders(new object[] { "DO1", "SO1", "7", null }, new object[] { "DO9", null, null, null });
+            Assert.AreEqual(0, SaleOrderReportData.FillTotals(table, new[] { item }));
+            Assert.AreEqual(DBNull.Value, table.Rows[0]["so_remaining"]);
+            Assert.AreEqual(120m, table.Rows[0]["so_weighed"]);
+            Assert.AreEqual(DBNull.Value, table.Rows[1]["so_weighed"]);
+        }
     }
 }

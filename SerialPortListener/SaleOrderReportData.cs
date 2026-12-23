@@ -87,6 +87,47 @@ namespace SerialPortListener
                 order == null ? DBNull.Value : (object)(order.status_text ?? ""));
         }
 
+        // หน้าเลือกใบส่งของ : ยอดของใบสั่งขายที่ใบส่งของแต่ละแถวอ้างถึง
+        public static void AddTotalColumns(DataTable table)
+        {
+            table.Columns.Add("so_weighed", typeof(decimal));
+            table.Columns.Add("so_remaining", typeof(decimal));
+            table.Columns.Add("so_waiting", typeof(int));
+        }
+
+        // คืนจำนวนใบที่มีเลขใบสั่งขายแต่เว็บยังไม่มียอด
+        public static int FillTotals(DataTable table, IEnumerable<SaleOrderReportItem> items)
+        {
+            var byDoc = new Dictionary<string, SaleOrderReportItem>();
+            var byItem = new Dictionary<string, SaleOrderReportItem>();
+            foreach (SaleOrderReportItem item in items)
+            {
+                byItem[item.sale_no + "|" + item.sale_item_id] = item;
+                foreach (SaleOrderReportDo order in item.orders ?? new List<SaleOrderReportDo>())
+                    byDoc[order.doc_no] = item;
+            }
+
+            int missing = 0;
+            foreach (DataRow row in table.Rows)
+            {
+                // ใบที่เพิ่งดึงเข้าเครื่อง เว็บอาจยังไม่มี : ใช้ยอดจากใบอื่นของ item เดียวกัน
+                SaleOrderReportItem item;
+                if (!byDoc.TryGetValue(row["doc_no"].ToString(), out item) &&
+                    !byItem.TryGetValue(row["sale_no"] + "|" + row["sale_item_id"], out item))
+                {
+                    if (row["sale_no"].ToString() != "")
+                        missing++;
+                    continue;
+                }
+                row["sale_no"] = item.sale_no;
+                row["sale_qty"] = Db(item.sale_qty);
+                row["so_weighed"] = item.weighed;
+                row["so_remaining"] = Db(item.remaining);
+                row["so_waiting"] = item.waiting;
+            }
+            return missing;
+        }
+
         private static object Db(decimal? value)
         {
             return value.HasValue ? (object)value.Value : DBNull.Value;
