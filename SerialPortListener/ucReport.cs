@@ -1885,10 +1885,19 @@ namespace SerialPortListener
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("ไม่สามารถดึงยอดใบสั่งขายจากเว็บได้ จึงไม่เปิดรายงาน\r\n\r\n" + ex.Message, "แจ้งเตือน",
+                    if (!Visible)
+                        return;
+                    string reason = ex is System.Threading.Tasks.TaskCanceledException ? "หมดเวลาเชื่อมต่อ (เกิน 30 วินาที)"
+                        : ex is System.Net.Http.HttpRequestException ? "เชื่อมต่อเว็บไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต"
+                        : ex.Message;
+                    MessageBox.Show("ไม่สามารถดึงยอดใบสั่งขายจากเว็บได้ จึงไม่เปิดรายงาน\r\n\r\n" + reason, "แจ้งเตือน",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
+
+                // ผู้ใช้ออกจากหน้ารายงานไปแล้วระหว่างรอเว็บ : ไม่เปิดหน้าต่างทับหน้าชั่ง
+                if (!Visible)
+                    return;
 
                 if (items.Count == 0)
                 {
