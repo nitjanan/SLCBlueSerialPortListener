@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using SerialPortListener;
 
@@ -198,6 +199,32 @@ namespace SerialPortListener.Tests
             Assert.AreEqual(DBNull.Value, table.Rows[0]["so_remaining"]);
             Assert.AreEqual(120m, table.Rows[0]["so_weighed"]);
             Assert.AreEqual(DBNull.Value, table.Rows[1]["so_weighed"]);
+        }
+
+        [TestMethod]
+        public void GroupBySaleOrder_LooksLikeTheReport()
+        {
+            var table = new DataTable();
+            foreach (string name in new[] { "doc_no", "sale_no", "sale_item_id", "customer_name", "product_name", "unit_name" })
+                table.Columns.Add(name, typeof(string));
+            foreach (string name in new[] { "sale_qty", "qty", "qty_tot", "qty_rem" })
+                table.Columns.Add(name, typeof(decimal));
+            SaleOrderReportData.AddTotalColumns(table);
+            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", null, 10m, 0m, 10m, null, null, null);
+            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 45m, 5m, 40m, 120m, 380m, 3);
+            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, 90m, 30m, 0m, 30m, null, null, null);
+            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", 70m, 20m, 0m, 20m, 0m, 70m, 1);
+            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", 500m, 60m, 0m, 60m, 120m, 380m, 3);
+
+            DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
+            CollectionAssert.AreEqual(new[]
+            {
+                "2 SO1   ค|||", "1 หิน 3/8|90||", "0 DO3|30|30|",
+                "2 SO2   ข|||", "1 หิน 3/4 (ตัน)|500|380|3", "0 DO2|45|40|", "0 DO5|60|60|",
+                "1 หินคลุก (ตัน)|70|70|1", "0 DO4|20|20|",
+                "2 ไม่มีเลขใบสั่งขาย|||", "0 DO1|10|10|",
+            }, grouped.Rows.Cast<DataRow>().Select(r =>
+                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] + "|" + r["so_waiting"]).ToArray());
         }
     }
 }

@@ -53,38 +53,47 @@ namespace SerialPortListener
             InitializeComponent();
             dl = new Datalayer();
             mainForm = parent;
-            addSaleOrderColumns();
+            setupSaleOrderGrid();
             buildDoWarnPanel();
         }
 
-        // ใบสั่งขายของใบส่งของ ต่อจาก "ยอดคงเหลือ(หิน)" ; ยอดมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals)
+        // ตารางจัดแบบเดียวกับรายงานตามใบสั่งขาย : ใบสั่งขาย -> ชนิดหินพร้อมยอด -> ใบส่งของ
+        // ยอดของใบสั่งขายมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals)
+        private static readonly Color SaleRowBack = Color.FromArgb(230, 238, 247); // สีเดียวกับรายงาน
         private Label lbSaleOrder;
+        private Font fontGroup;
+        private DataTable ordersShown; // ใบส่งของที่ยังไม่จัดกลุ่ม
 
-        private void addSaleOrderColumns()
+        private void setupSaleOrderGrid()
         {
-            // เพิ่มท้าย Columns แล้วย้ายด้วย DisplayIndex : dgvDO_CellFormatting อ้างคอลัมน์ 2, 3 ด้วยลำดับ
-            int at = dgvDO.Columns["qty_rem"].DisplayIndex;
-            int width = 0;
-            foreach (DataGridViewColumn column in new[]
+            // ตั้งใน code ไม่แก้ Designer ; ย้ายด้วย DisplayIndex เพราะ dgvDO_CellFormatting อ้างคอลัมน์ 2, 3 ด้วยลำดับ
+            fontGroup = new Font(dgvDO.Font, FontStyle.Bold);
+            dgvDO.AllowUserToAddRows = false;
+            dgvDO.Columns.Add(new DataGridViewTextBoxColumn
             {
-                saleOrderColumn("sale_no", "ใบสั่งขาย", 125, null),
-                saleOrderColumn("sale_qty", "สั่ง\n(ใบสั่งขาย)", 115, "#,##0.00"),
-                saleOrderColumn("so_weighed", "ชั่งแล้ว\n(ใบสั่งขาย)", 115, "#,##0.00"),
-                saleOrderColumn("so_remaining", "คงเหลือ\n(ใบสั่งขาย)", 115, "#,##0.00"),
-                saleOrderColumn("so_waiting", "รอยอดชั่ง\n(ใบ)", 105, null),
-            })
-            {
-                dgvDO.Columns.Add(column);
-                column.DisplayIndex = ++at;
-                width += column.Width;
-            }
+                Name = "so_waiting", DataPropertyName = "so_waiting", ReadOnly = true
+            });
+            foreach (DataGridViewColumn column in dgvDO.Columns)
+                column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
 
-            // ขยายหน้าต่างให้เห็นคอลัมน์ใหม่เท่าที่จอมี ; จอเล็กเลื่อนดูด้านขวา
-            label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            int extra = Math.Max(0, Math.Min(width, Screen.FromPoint(Cursor.Position).WorkingArea.Width - Width));
-            Width += extra;
-            dgvDO.Width += extra;
+            int at = 0;
+            setColumn("doc_no", "ใบสั่งขาย / หิน / ใบส่งของ", 210, at++);
+            setColumn("delivery_date", "วันที่ส่ง", 100, at++);
+            setNumberColumn("qty2", "จำนวนสั่ง", at++, "#,##0.00");
+            setNumberColumn("qty_tot", "ชั่งแล้ว", at++, "#,##0.00");
+            setNumberColumn("qty_rem", "คงเหลือ", at++, "#,##0.00");
+            setNumberColumn("so_waiting", "รอยอดชั่ง (ใบ)", at++, "0");
+
+            dgvDO.Columns["doc_no"].Frozen = true; // เลื่อนไปทางขวายังเห็นว่าเป็นใบไหน
+            dgvDO.Scroll += (s, e) => dgvDO.Invalidate(); // ข้อความแถวใบสั่งขายอยู่กับที่ ไม่เลื่อนตาม
+
+            dgvDO.CellPainting += dgvDO_CellPainting;
+            dgvDO.RowPostPaint += dgvDO_RowPostPaint;
+
+            // แถวหัวกลุ่มทำให้ตารางยาวขึ้น : ขยายความสูงเท่าที่จอมี
+            int extra = Math.Max(0, Math.Min(240, Screen.FromPoint(Cursor.Position).WorkingArea.Height - Height));
+            Height += extra;
+            dgvDO.Height += extra;
 
             lbSaleOrder = new Label
             {
@@ -97,17 +106,82 @@ namespace SerialPortListener
             Controls.Add(lbSaleOrder);
         }
 
-        private static DataGridViewColumn saleOrderColumn(string name, string header, int width, string format)
+        private void setColumn(string name, string header, int width, int position)
         {
-            var column = new DataGridViewTextBoxColumn
+            DataGridViewColumn column = dgvDO.Columns[name];
+            column.HeaderText = header;
+            column.Width = width;
+            column.DisplayIndex = position;
+        }
+
+        private void setNumberColumn(string name, string header, int position, string format)
+        {
+            setColumn(name, header, 100, position);
+            dgvDO.Columns[name].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            dgvDO.Columns[name].DefaultCellStyle.Format = format;
+            dgvDO.Columns[name].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+        }
+
+        private static int rowKind(DataRowView row)
+        {
+            return row == null ? SaleOrderReportData.RowOrder : Convert.ToInt32(row["row_kind"]);
+        }
+
+        private int rowKind(int rowIndex)
+        {
+            return rowKind(dgvDO.Rows[rowIndex].DataBoundItem as DataRowView);
+        }
+
+        // จัดกลุ่มแล้วแสดง ; คงใบที่เลือกและตำแหน่งที่เลื่อนไว้ (ยอดมาถึงหลังผู้ใช้เริ่มเลือกแล้ว)
+        private void showOrders(DataTable orders)
+        {
+            string current = dgvDO.CurrentRow == null ? null : dgvDO.CurrentRow.Cells["doc_no"].Value.ToString();
+            int column = dgvDO.CurrentCell == null ? 0 : dgvDO.CurrentCell.ColumnIndex;
+            int top = dgvDO.FirstDisplayedScrollingRowIndex;
+            int left = dgvDO.HorizontalScrollingOffset;
+
+            ordersShown = orders;
+            dgvDO.DataSource = SaleOrderReportData.GroupBySaleOrder(orders);
+
+            DataGridViewRow select = null;
+            foreach (DataGridViewRow row in dgvDO.Rows)
             {
-                Name = name, DataPropertyName = name, HeaderText = header, Width = width, ReadOnly = true
-            };
-            if (name != "sale_no")
-                column.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            if (format != null)
-                column.DefaultCellStyle.Format = format;
-            return column;
+                if (rowKind(row.Index) != SaleOrderReportData.RowOrder)
+                    continue;
+                bool same = row.Cells["doc_no"].Value.ToString() == current;
+                if (select == null || same)
+                    select = row;
+                if (same)
+                    break;
+            }
+            if (select != null)
+                dgvDO.CurrentCell = select.Cells[column];
+            if (dgvDO.RowCount > 0)
+                dgvDO.FirstDisplayedScrollingRowIndex = Math.Max(0, Math.Min(top, dgvDO.RowCount - 1));
+            dgvDO.HorizontalScrollingOffset = left;
+        }
+
+        // แถวใบสั่งขาย : พื้นสีเดียวทั้งแถว ข้อความยาวข้ามคอลัมน์ได้
+        private void dgvDO_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || rowKind(e.RowIndex) != SaleOrderReportData.RowSale)
+                return;
+            using (var back = new SolidBrush(SaleRowBack))
+                e.Graphics.FillRectangle(back, e.CellBounds);
+            e.Handled = true;
+        }
+
+        private void dgvDO_RowPostPaint(object sender, DataGridViewRowPostPaintEventArgs e)
+        {
+            if (rowKind(e.RowIndex) != SaleOrderReportData.RowSale)
+                return;
+            int left = dgvDO.RowHeadersWidth + 1;
+            GraphicsState state = e.Graphics.Save();
+            e.Graphics.IntersectClip(new Rectangle(left, e.RowBounds.Top, dgvDO.DisplayRectangle.Right - left, e.RowBounds.Height));
+            TextRenderer.DrawText(e.Graphics, dgvDO.Rows[e.RowIndex].Cells["doc_no"].Value.ToString(), fontGroup,
+                new Rectangle(left + 4, e.RowBounds.Top, 2000, e.RowBounds.Height), Color.Black,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
+            e.Graphics.Restore(state);
         }
 
         // ใบของวันนี้เว็บมักยังไม่มี : ดูย้อนหลังเพื่อได้ยอดจากใบก่อนหน้าของใบสั่งขายเดียวกัน
@@ -122,14 +196,15 @@ namespace SerialPortListener
             {
                 List<SaleOrderReportItem> items = await Task.Run(() =>
                     SaleOrderReportApi.FetchAsync(new Datalayer(), date.AddDays(-SaleOrderDays), date, "", ""));
-                if (IsDisposed || dgvDO.DataSource != dt)
+                if (IsDisposed || ordersShown != dt)
                     return; // กดค้นหาใหม่แล้ว
                 int missing = SaleOrderReportData.FillTotals(dt, items);
+                showOrders(dt);
                 lbSaleOrder.Text = missing == 0 ? "" : "ยอดใบสั่งขายที่ว่าง " + missing + " ใบ : web app ยังไม่มีใบส่งของของใบสั่งขายนี้";
             }
             catch (Exception ex)
             {
-                if (IsDisposed || dgvDO.DataSource != dt)
+                if (IsDisposed || ordersShown != dt)
                     return;
                 lbSaleOrder.ForeColor = MissText;
                 lbSaleOrder.Text = "ดึงยอดใบสั่งขายไม่ได้ : " + ex.GetBaseException().Message;
@@ -696,8 +771,15 @@ namespace SerialPortListener
                 }
             }
 
-            // ชั่งเกินที่สั่งในใบสั่งขาย
-            if (dgvDO.Columns[e.ColumnIndex].Name == "so_remaining" && e.Value is decimal && (decimal)e.Value < 0)
+            if (rowKind(e.RowIndex) == SaleOrderReportData.RowItem)
+                e.CellStyle.Font = fontGroup;
+            if (dgvDO.Columns[e.ColumnIndex].Name == "doc_no")
+                e.CellStyle.Padding = new Padding(rowKind(e.RowIndex) == SaleOrderReportData.RowItem ? 8 : 24, 0, 0, 0);
+
+            // ชั่งเกินที่สั่ง
+            decimal remaining;
+            if (dgvDO.Columns[e.ColumnIndex].Name == "qty_rem" && e.Value != null
+                && decimal.TryParse(e.Value.ToString(), out remaining) && remaining < 0)
             {
                 e.CellStyle.ForeColor = Color.Red;
                 e.CellStyle.SelectionForeColor = Color.Red;
@@ -726,15 +808,17 @@ namespace SerialPortListener
         {
             // บล็อกใบส่งของที่ไม่พบรหัสลูกค้า / รหัสหินในเครื่อง (เหมือน selectDeliveryOrder ใน web app)
             DataRowView selected = dgvDO.CurrentRow != null ? dgvDO.CurrentRow.DataBoundItem as DataRowView : null;
-            if (selected != null)
+            if (selected == null || rowKind(selected) != SaleOrderReportData.RowOrder)
             {
-                string missing = doMissingText(selected);
-                if (missing != "")
-                {
-                    MessageBox.Show(missing + "\nไม่สามารถอ้างอิงใบส่งของ " + selected["doc_no"] + " ได้\n\nกรุณาเพิ่มข้อมูลลูกค้า / ชนิดหิน ให้ตรงกับรหัสก่อน แล้วกด \"ค้นหา\" ใหม่",
-                        "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
+                MessageBox.Show("กรุณาเลือกแถวใบส่งของ (DO)", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            string missing = doMissingText(selected);
+            if (missing != "")
+            {
+                MessageBox.Show(missing + "\nไม่สามารถอ้างอิงใบส่งของ " + selected["doc_no"] + " ได้\n\nกรุณาเพิ่มข้อมูลลูกค้า / ชนิดหิน ให้ตรงกับรหัสก่อน แล้วกด \"ค้นหา\" ใหม่",
+                    "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
             if (mainForm.isHaveDataOld()){
@@ -855,7 +939,7 @@ namespace SerialPortListener
                         DataTable dt = new DataTable();
                         adt.Fill(dt);
                         SaleOrderReportData.AddTotalColumns(dt);
-                        dgvDO.DataSource = dt;
+                        showOrders(dt);
                         showDoMissingWarn(dt);
                         loadSaleOrderTotals(dt, dateMainForm);
                     }
@@ -875,6 +959,8 @@ namespace SerialPortListener
 
         private void dgvDO_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
         {
+            if (e.RowIndex < 0)
+                return; // หัวตาราง
             prepareDataDOToMainForm();
         }
 

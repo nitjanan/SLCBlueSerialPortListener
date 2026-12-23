@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.Linq;
 
 namespace SerialPortListener
 {
@@ -120,12 +121,62 @@ namespace SerialPortListener
                     continue;
                 }
                 row["sale_no"] = item.sale_no;
+                row["sale_item_id"] = item.sale_item_id;
                 row["sale_qty"] = Db(item.sale_qty);
                 row["so_weighed"] = item.weighed;
                 row["so_remaining"] = Db(item.remaining);
                 row["so_waiting"] = item.waiting;
             }
             return missing;
+        }
+
+        // ชนิดแถวของหน้าเลือกใบส่งของ (คอลัมน์ row_kind)
+        public const int RowOrder = 0, RowItem = 1, RowSale = 2;
+
+        // จัดแบบเดียวกับรายงาน : ใบสั่งขาย -> ชนิดหินพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขใบสั่งขายอยู่ท้ายสุด
+        // แถวชนิดหินใช้คอลัมน์ qty / qty_tot / qty_rem ร่วมกับใบส่งของ ตัวเลขจึงอยู่ตรงกัน
+        public static DataTable GroupBySaleOrder(DataTable orders)
+        {
+            DataTable grouped = orders.Clone();
+            grouped.Columns.Add("row_kind", typeof(int));
+
+            var sales = orders.Rows.Cast<DataRow>()
+                .GroupBy(r => r["sale_no"].ToString())
+                .OrderBy(g => g.Key == "").ThenBy(g => g.Key, StringComparer.Ordinal);
+            foreach (var sale in sales)
+            {
+                AddGroupRow(grouped, RowSale, sale.Key == "" ? "ไม่มีเลขใบสั่งขาย"
+                    : sale.Key + "   " + sale.First()["customer_name"]);
+                foreach (var item in sale.GroupBy(r => r["sale_item_id"].ToString()))
+                {
+                    DataRow first = item.First();
+                    if (sale.Key != "")
+                    {
+                        string unit = first["unit_name"].ToString();
+                        DataRow head = AddGroupRow(grouped, RowItem, first["product_name"] + (unit == "" ? "" : " (" + unit + ")"));
+                        head["qty"] = first["sale_qty"];
+                        head["qty_tot"] = first["so_weighed"];
+                        head["qty_rem"] = first["so_remaining"];
+                        head["so_waiting"] = first["so_waiting"];
+                    }
+                    foreach (DataRow order in item)
+                    {
+                        DataRow row = grouped.Rows.Add(order.ItemArray);
+                        row["row_kind"] = RowOrder;
+                        row["so_waiting"] = DBNull.Value; // ยอดของใบสั่งขาย แสดงที่แถวชนิดหินที่เดียว
+                    }
+                }
+            }
+            return grouped;
+        }
+
+        private static DataRow AddGroupRow(DataTable table, int kind, string text)
+        {
+            DataRow row = table.NewRow();
+            row["row_kind"] = kind;
+            row["doc_no"] = text;
+            table.Rows.Add(row);
+            return row;
         }
 
         private static object Db(decimal? value)
