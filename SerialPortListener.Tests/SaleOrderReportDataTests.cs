@@ -200,33 +200,55 @@ namespace SerialPortListener.Tests
             Assert.AreEqual(DBNull.Value, table.Rows[1]["so_weighed"]);
         }
 
-        [TestMethod]
-        public void GroupBySaleOrder_OneHeadRowPerItem()
+        private static DataTable OrderList()
         {
             var table = new DataTable();
-            foreach (string name in new[] { "doc_no", "sale_no", "sale_item_id", "customer_name", "product_name", "unit_name", "customer_code", "product_code" })
+            foreach (string name in new[] { "doc_no", "customer_code", "customer_name" })
                 table.Columns.Add(name, typeof(string));
-            foreach (string name in new[] { "sale_qty", "qty", "qty_tot", "qty_rem" })
-                table.Columns.Add(name, typeof(decimal));
-            SaleOrderReportData.AddTotalColumns(table);
-            table.Rows.Add("DO1", null, null, "ก", "หินฝุ่น", "ตัน", "c1", "p1", null, 10m, 0m, 10m, null, null);
-            table.Rows.Add("DO2", "SO2", "a", "ข", "หิน 3/4", "ตัน", "c2", "p2", 500m, 45m, 5m, 40m, 120m, 380m);
-            table.Rows.Add("DO3", "SO1", "b", "ค", "หิน 3/8", null, "c3", "p3", 90m, 30m, 0m, 30m, null, null);
-            table.Rows.Add("DO4", "SO2", "c", "ข", "หินคลุก", "ตัน", "c2", "p4", 70m, 20m, 0m, 20m, 0m, 70m);
-            table.Rows.Add("DO5", "SO2", "a", "ข", "หิน 3/4", "ตัน", "c2", "p2", 500m, 60m, 0m, 60m, 120m, 380m);
-            table.Rows.Add("DO6", null, null, "ง", "หินคลุก", "ตัน", "c4", "p4", null, 15m, 0m, 15m, null, null);
+            foreach (string name in new[] { "car_customer_rem", "car_company_rem", "has_customer" })
+                table.Columns.Add(name, typeof(int));
+            table.Rows.Add("DO1", "c2", "ข", 1, 0, 1);
+            table.Rows.Add("DO2", "c1", "ก", 0, 6, 1);
+            table.Rows.Add("DO3", " c2 ", "ข สาขา", 2, 3, 1);
+            table.Rows.Add("DO4", null, "ง", 0, null, 0);
+            SaleOrderReportData.AddOrderListColumns(table);
+            return table;
+        }
 
-            DataTable grouped = SaleOrderReportData.GroupBySaleOrder(table);
-            CollectionAssert.AreEqual(new[]
-            {
-                "1 SO1|90| หิน 3/8 ค", "0 DO3|30|30",
-                "1 SO2|500|380 หิน 3/4 ข", "0 DO2|45|40", "0 DO5|60|60",
-                "1 SO2|70|70 หินคลุก ข", "0 DO4|20|20",
-                "1 ไม่มีเลขใบสั่งขาย|| หินฝุ่น ก", "0 DO1|10|10",
-                "1 ไม่มีเลขใบสั่งขาย|| หินคลุก ง", "0 DO6|15|15",
-            }, grouped.Rows.Cast<DataRow>().Select(r =>
-                r["row_kind"] + " " + r["doc_no"] + "|" + r["qty"] + "|" + r["qty_rem"] +
-                ((int)r["row_kind"] == SaleOrderReportData.RowSale ? " " + r["product_name"] + " " + r["customer_name"] : "")).ToArray());
+        [TestMethod]
+        public void CustomersOf_OneRowPerCode_SortedByName()
+        {
+            CollectionAssert.AreEqual(new[] { "c1|ก|1|False", "c2|ข|2|False", "|ง|1|True" },
+                SaleOrderReportData.CustomersOf(OrderList())
+                    .Select(c => c.Code + "|" + c.Name + "|" + c.Count + "|" + c.Missing).ToArray());
+        }
+
+        [TestMethod]
+        public void OrderListFilter_ReturnsOnlyThatCustomer()
+        {
+            DataTable table = OrderList();
+            CollectionAssert.AreEqual(new[] { "DO2", "DO1,DO3", "DO4" },
+                SaleOrderReportData.CustomersOf(table).Select(c => string.Join(",",
+                    SaleOrderReportData.OrdersOf(table, c).Cast<DataRowView>().Select(r => r["doc_no"].ToString()))).ToArray());
+        }
+
+        [TestMethod]
+        public void OrdersOf_QuoteInName_DoesNotBreakFilter()
+        {
+            DataTable table = OrderList();
+            table.Rows.Add("DO5", null, "O'Neil", 0, 0, 1);
+            table.Columns.Remove("customer_key");
+            table.Columns.Remove("trips");
+            SaleOrderReportData.AddOrderListColumns(table);
+            OrderCustomer customer = SaleOrderReportData.CustomersOf(table).Single(c => c.Name == "O'Neil");
+            Assert.AreEqual(1, SaleOrderReportData.OrdersOf(table, customer).Count);
+        }
+
+        [TestMethod]
+        public void Trips_ShowsOnlyWhatIsLeft()
+        {
+            CollectionAssert.AreEqual(new[] { "รับเอง 1", "ส่งให้ 6", "รับเอง 2, ส่งให้ 3", "-" },
+                OrderList().Rows.Cast<DataRow>().Select(r => r["trips"].ToString()).ToArray());
         }
     }
 }

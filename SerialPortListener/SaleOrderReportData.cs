@@ -38,6 +38,14 @@ namespace SerialPortListener
         public string status_text { get; set; } // ข้อความที่แสดง ; ว่าง = ใบปกติ
     }
 
+    // ลูกค้าหนึ่งรายในหน้าเลือกใบส่งของ
+    public class OrderCustomer
+    {
+        public string Key, Code, Name;
+        public int Count;      // จำนวนใบส่งของ
+        public bool Missing;   // ไม่พบรหัสลูกค้าในเครื่องนี้
+    }
+
     public static class SaleOrderReportData
     {
         private const decimal MaxQty = 10000000m; // delivery_order.sale_qty = numeric(10,3)
@@ -128,46 +136,47 @@ namespace SerialPortListener
             return missing;
         }
 
-        // ชนิดแถวของหน้าเลือกใบส่งของ (คอลัมน์ row_kind)
-        public const int RowOrder = 0, RowSale = 1;
-
-        // จัดกลุ่มตามรายการของใบสั่งขาย : แถวใบสั่งขายพร้อมยอด -> ใบส่งของ ; ใบที่ไม่มีเลขอยู่ท้ายสุด
-        // แถวใบสั่งขายใช้คอลัมน์ qty / qty_tot / qty_rem ร่วมกับใบส่งของ ตัวเลขจึงอยู่ตรงกัน
-        public static DataTable GroupBySaleOrder(DataTable orders)
+        // หน้าเลือกใบส่งของ : เลือกลูกค้าก่อน แล้วเลือกใบของลูกค้านั้น
+        // customer_key = รหัสลูกค้า (ไม่มีรหัสใช้ชื่อ) ; trips = เที่ยวที่เหลือ รับเอง / ส่งให้ รวมช่องเดียว
+        public static void AddOrderListColumns(DataTable table)
         {
-            DataTable grouped = orders.Clone();
-            grouped.Columns.Add("row_kind", typeof(int));
-
-            var items = orders.Rows.Cast<DataRow>()
-                .GroupBy(r => r["sale_no"].ToString())
-                .OrderBy(g => g.Key == "").ThenBy(g => g.Key, StringComparer.Ordinal)
-                .SelectMany(sale => sale.GroupBy(r =>
-                    // ลูกค้ากับหินแสดงที่หัวกลุ่มเท่านั้น ใบที่ต่างกันจึงต้องไม่อยู่กลุ่มเดียวกัน
-                    r["sale_item_id"] + "|" + r["customer_code"] + "|" + r["product_code"]));
-            foreach (var item in items)
+            table.Columns.Add("customer_key", typeof(string));
+            table.Columns.Add("trips", typeof(string));
+            foreach (DataRow row in table.Rows)
             {
-                DataRow first = item.First();
-                DataRow head = grouped.NewRow();
-                head["row_kind"] = RowSale;
-                head["doc_no"] = "ไม่มีเลขใบสั่งขาย";
-                foreach (string column in new[] { "sale_no", "product_name", "unit_name", "customer_code", "customer_name" })
-                    head[column] = first[column];
-                if (first["sale_no"].ToString() != "")
-                {
-                    head["doc_no"] = first["sale_no"];
-                    head["qty"] = first["sale_qty"];
-                    head["qty_tot"] = first["so_weighed"];
-                    head["qty_rem"] = first["so_remaining"];
-                }
-                grouped.Rows.Add(head);
+                string code = row["customer_code"].ToString().Trim();
+                row["customer_key"] = code != "" ? "c" + code : "n" + row["customer_name"].ToString().Trim();
 
-                foreach (DataRow order in item)
-                {
-                    DataRow row = grouped.Rows.Add(order.ItemArray);
-                    row["row_kind"] = RowOrder;
-                }
+                var trips = new List<string>();
+                foreach (var kind in new[] { new[] { "รับเอง", "car_customer_rem" }, new[] { "ส่งให้", "car_company_rem" } })
+                    if (row[kind[1]] != DBNull.Value && Convert.ToDecimal(row[kind[1]]) != 0)
+                        trips.Add(kind[0] + " " + Convert.ToDecimal(row[kind[1]]).ToString("#,##0"));
+                row["trips"] = trips.Count == 0 ? "-" : string.Join(", ", trips);
             }
-            return grouped;
+        }
+
+        public static List<OrderCustomer> CustomersOf(DataTable orders)
+        {
+            return orders.Rows.Cast<DataRow>()
+                .GroupBy(r => r["customer_key"].ToString())
+                .Select(g => new OrderCustomer
+                {
+                    Key = g.Key,
+                    Code = g.First()["customer_code"].ToString().Trim(),
+                    Name = g.First()["customer_name"].ToString().Trim(),
+                    Count = g.Count(),
+                    Missing = Convert.ToInt32(g.First()["has_customer"]) == 0,
+                })
+                .OrderBy(c => c.Name, StringComparer.CurrentCulture).ThenBy(c => c.Key, StringComparer.Ordinal)
+                .ToList();
+        }
+
+        public static DataView OrdersOf(DataTable orders, OrderCustomer customer)
+        {
+            return new DataView(orders)
+            {
+                RowFilter = "customer_key = '" + (customer == null ? "" : customer.Key.Replace("'", "''")) + "'",
+            };
         }
 
         private static object Db(decimal? value)

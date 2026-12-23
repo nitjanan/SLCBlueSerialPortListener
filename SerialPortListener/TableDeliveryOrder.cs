@@ -41,7 +41,7 @@ namespace SerialPortListener
         private static readonly Color MissRowBack = Color.FromArgb(253, 236, 234);
         private DoWarnPanel pnlDoWarn;
         private OfflineBanner pnlOffline;
-        private int gridTop, gridHeight;
+        private int gridTop, dgvDOLeft;
 
         // ไม่ว่าง = ต่อ API ใบส่งของ (base_api id = 2) ไม่ได้ ตารางนี้แสดงจาก delivery_order ในเครื่อง (ตั้งก่อน ShowDialog)
         public string OfflineReason { get; set; }
@@ -53,37 +53,53 @@ namespace SerialPortListener
             InitializeComponent();
             dl = new Datalayer();
             mainForm = parent;
-            setupSaleOrderGrid();
+            setupOrderPicker();
             buildDoWarnPanel();
+            Resize += (s, e) => layoutDoPanels();
         }
 
-        // ตารางจัดกลุ่มตามใบสั่งขาย : แถบใบสั่งขายพร้อมยอด -> ใบส่งของ (แถวที่เลือก)
-        // ยอดของใบสั่งขายมาจาก web app หลังเปิดตาราง (loadSaleOrderTotals) และอยู่ในแถบเท่านั้น ไม่ปนกับยอดของใบส่งของ
-        private static readonly Color BandBack = Color.FromArgb(241, 244, 248);
-        private static readonly Color BandText = Color.FromArgb(31, 56, 90);
+        // ซ้าย = ลูกค้า ; ขวา = ใบส่งของของลูกค้าที่เลือก ; ใต้ใบส่งของ = ยอดของใบที่เลือกและของใบสั่งขาย
+        // ยอดของใบสั่งขายมาจาก web app หลังเปิดหน้า (loadSaleOrderTotals)
         private static readonly Color Ink = Color.FromArgb(38, 43, 51);
-        private static readonly Color Muted = Color.FromArgb(120, 128, 140);
+        private static readonly Color Muted = Color.FromArgb(110, 118, 130);
+        private static readonly Color Line = Color.FromArgb(226, 230, 236);
         private static readonly Color SelectBack = Color.FromArgb(204, 226, 250);
-        private const int OrderRowHeight = 27, BandHeight = 28, BandGap = 7;
-        private Label lbSaleOrder;
+        private static readonly Color DetailBack = Color.FromArgb(244, 246, 249);
+        private const int CustomerWidth = 330, CustomerHeight = 48, OrderRowHeight = 34, DetailHeight = 122, HeaderHeight = 34;
+        private ListBox lstCustomer;
+        private DetailPanel pnlDetail;
         private Font fontGrid, fontBold, fontSmall;
-        private DataTable ordersShown; // ใบส่งของที่ยังไม่จัดกลุ่ม
+        private DataTable ordersShown;
+        private string totalsNote = ""; // ยอดใบสั่งขายยังไม่มา / ดึงไม่ได้
+        private bool totalsFailed;
 
-        private void setupSaleOrderGrid()
+        private class DetailPanel : Panel
+        {
+            public DetailPanel()
+            {
+                DoubleBuffered = true;
+                ResizeRedraw = true;
+            }
+        }
+
+        private void setupOrderPicker()
         {
             // ตั้งใน code ไม่แก้ Designer ; ใช้ไฟล์เดียวกันได้ทั้ง Blue / Pink
             string family = DoWarnPanel.fontExists("Leelawadee UI") ? "Leelawadee UI" : "Tahoma";
-            fontGrid = new Font(family, 11.25F);
-            fontBold = new Font(family, 11.25F, FontStyle.Bold);
+            fontGrid = new Font(family, 12F);
+            fontBold = new Font(family, 12F, FontStyle.Bold);
             fontSmall = new Font(family, 10F);
+
+            dataGridView1.Visible = false; // ตารางเก่าใน Designer ไม่ได้ใช้
 
             dgvDO.AllowUserToAddRows = false;
             dgvDO.AllowUserToResizeRows = false;
             dgvDO.RowHeadersVisible = false;
             dgvDO.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dgvDO.MultiSelect = false;
+            dgvDO.BorderStyle = BorderStyle.FixedSingle;
             dgvDO.BackgroundColor = Color.White;
-            dgvDO.GridColor = Color.FromArgb(232, 235, 240);
+            dgvDO.GridColor = Line;
             dgvDO.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             dgvDO.RowTemplate.Height = OrderRowHeight;
             dgvDO.DefaultCellStyle.Font = fontGrid;
@@ -93,57 +109,54 @@ namespace SerialPortListener
             dgvDO.EnableHeadersVisualStyles = false;
             dgvDO.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
             dgvDO.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            dgvDO.ColumnHeadersHeight = 34;
+            dgvDO.ColumnHeadersHeight = HeaderHeight;
             dgvDO.ColumnHeadersDefaultCellStyle.Font = fontSmall;
             dgvDO.ColumnHeadersDefaultCellStyle.BackColor = Color.White;
             dgvDO.ColumnHeadersDefaultCellStyle.ForeColor = Muted;
             dgvDO.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.White;
             dgvDO.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+
+            // คอลัมน์อื่นซ่อนไว้ ไม่ลบ เพราะ setDatoDo อ่านค่าไปหน้าชั่ง
             foreach (DataGridViewColumn column in dgvDO.Columns)
-                column.SortMode = DataGridViewColumnSortMode.NotSortable; // เรียงแล้วกลุ่มจะแตก
-
-            // ซ้ำกับแถบใบสั่งขาย / วันที่ที่เลือก ; ซ่อนไว้ ไม่ลบ เพราะ setDatoDo อ่านค่าไปหน้าชั่ง
-            foreach (string name in new[] { "delivery_date", "customer_code", "customer_name", "product_name", "unit_name" })
-                dgvDO.Columns[name].Visible = false;
-
+                column.Visible = false;
+            dgvDO.Columns.Add(new DataGridViewTextBoxColumn { Name = "trips", DataPropertyName = "trips" });
             int at = 0;
-            setColumn("doc_no", "ใบส่งของ", 190, at++);
-            setNumberColumn("qty2", "จำนวนสั่ง", at++);
-            setNumberColumn("qty_tot", "ชั่งแล้ว", at++);
-            setNumberColumn("qty_rem", "คงเหลือ", at++);
-            setNumberColumn("car_customer_rem", "รับเองเหลือ (เที่ยว)", at++);
-            setNumberColumn("car_company_rem", "ส่งให้เหลือ (เที่ยว)", at++);
-            setColumn("site_name", "หน้างาน", 340, at++);
-            setColumn("note2", "หมายเหตุ", 200, at++);
-            foreach (string name in new[] { "car_customer", "car_customer_tot", "car_company", "car_company_tot" })
-                dgvDO.Columns[name].Width = 150; // หัวคอลัมน์ยาว อยู่บรรทัดเดียว
-            dgvDO.Columns["doc_no"].DefaultCellStyle.Padding = new Padding(20, 0, 0, 0);
-            dgvDO.Columns["doc_no"].HeaderCell.Style.Padding = new Padding(20, 0, 0, 0);
-            dgvDO.Columns["site_name"].DefaultCellStyle.Padding = new Padding(24, 0, 0, 0);
-            dgvDO.Columns["site_name"].HeaderCell.Style.Padding = new Padding(24, 0, 0, 0);
+            setColumn("doc_no", "ใบส่งของ", 150, at++);
+            setColumn("product_name", "หิน", 120, at++);
+            setColumn("site_name", "หน้างาน", 200, at++);
+            setColumn("qty_rem", "คงเหลือ", 120, at++);
+            setColumn("trips", "เหลือ (เที่ยว)", 185, at++);
+            dgvDO.Columns["site_name"].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            foreach (string name in new[] { "qty_rem", "trips" })
+            {
+                dgvDO.Columns[name].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                dgvDO.Columns[name].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
 
-            dgvDO.Columns["doc_no"].Frozen = true; // เลื่อนไปทางขวายังเห็นว่าเป็นใบไหน
-            dgvDO.Scroll += (s, e) => dgvDO.Invalidate(); // แถบใบสั่งขายอยู่กับที่ ไม่เลื่อนตาม
-            dgvDO.CellPainting += dgvDO_CellPainting;
-            dgvDO.RowPostPaint += dgvDO_RowPostPaint;
+            lstCustomer = new ListBox
+            {
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = CustomerHeight,
+                IntegralHeight = false,
+                BorderStyle = BorderStyle.FixedSingle,
+                BackColor = Color.White,
+                Font = fontGrid,
+                TabIndex = 0,
+            };
+            lstCustomer.DrawItem += lstCustomer_DrawItem;
+            lstCustomer.SelectedIndexChanged += (s, e) => showCustomerOrders(null);
+            Controls.Add(lstCustomer);
+
+            pnlDetail = new DetailPanel { BackColor = DetailBack };
+            pnlDetail.Paint += pnlDetail_Paint;
+            Controls.Add(pnlDetail);
+            dgvDO.SelectionChanged += (s, e) => pnlDetail.Invalidate();
 
             // ขยายหน้าต่างเท่าที่จอมี
             label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             Size screen = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
-            Size extra = new Size(Math.Max(0, Math.Min(60, screen.Width - Width)), Math.Max(0, Math.Min(300, screen.Height - Height)));
-            Size += extra;
-            dgvDO.Size += extra;
-
-            lbSaleOrder = new Label
-            {
-                AutoEllipsis = true,
-                TextAlign = ContentAlignment.MiddleLeft,
-                Bounds = new Rectangle(btSelect.Right + 16, btSelect.Top, dgvDO.Right - btSelect.Right - 16, btSelect.Height),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                ForeColor = Color.DimGray,
-            };
-            Controls.Add(lbSaleOrder);
+            Size += new Size(Math.Max(0, Math.Min(60, screen.Width - Width)), Math.Max(0, Math.Min(300, screen.Height - Height)));
         }
 
         private void setColumn(string name, string header, int width, int position)
@@ -152,110 +165,123 @@ namespace SerialPortListener
             column.HeaderText = header;
             column.Width = width;
             column.DisplayIndex = position;
+            column.SortMode = DataGridViewColumnSortMode.NotSortable;
+            column.Visible = true;
         }
 
-        private void setNumberColumn(string name, string header, int position)
+        private DataRowView currentOrder()
         {
-            setColumn(name, header, name.StartsWith("car_") ? 145 : 110, position);
-            dgvDO.Columns[name].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dgvDO.Columns[name].HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            return dgvDO.CurrentRow == null ? null : dgvDO.CurrentRow.DataBoundItem as DataRowView;
         }
 
-        private static int rowKind(DataRowView row)
-        {
-            return row == null ? SaleOrderReportData.RowOrder : Convert.ToInt32(row["row_kind"]);
-        }
-
-        private int rowKind(int rowIndex)
-        {
-            return rowKind(dgvDO.Rows[rowIndex].DataBoundItem as DataRowView);
-        }
-
-        // จัดกลุ่มแล้วแสดง ; คงใบที่เลือกและตำแหน่งที่เลื่อนไว้ (ยอดมาถึงหลังผู้ใช้เริ่มเลือกแล้ว)
+        // กดค้นหาใหม่ : คงลูกค้าและใบที่เลือกไว้ถ้ายังมีอยู่
         private void showOrders(DataTable orders)
         {
-            string current = dgvDO.CurrentRow == null ? null : dgvDO.CurrentRow.Cells["doc_no"].Value.ToString();
-            int column = dgvDO.CurrentCell == null ? 0 : dgvDO.CurrentCell.ColumnIndex;
-            int top = dgvDO.FirstDisplayedScrollingRowIndex;
-            int left = dgvDO.HorizontalScrollingOffset;
+            DataRowView order = currentOrder();
+            string doc = order == null ? null : order["doc_no"].ToString();
+            OrderCustomer old = lstCustomer.SelectedItem as OrderCustomer;
 
             ordersShown = orders;
-            dgvDO.DataSource = SaleOrderReportData.GroupBySaleOrder(orders);
-
-            foreach (DataGridViewRow row in dgvDO.Rows)
-                if (rowKind(row.Index) == SaleOrderReportData.RowSale)
-                    row.Height = BandGap + BandHeight;
-
-            DataGridViewRow select = null;
-            foreach (DataGridViewRow row in dgvDO.Rows)
-            {
-                if (rowKind(row.Index) != SaleOrderReportData.RowOrder)
-                    continue;
-                bool same = row.Cells["doc_no"].Value.ToString() == current;
-                if (select == null || same)
-                    select = row;
-                if (same)
-                    break;
-            }
-            if (select != null)
-                dgvDO.CurrentCell = select.Cells[column];
-            if (dgvDO.RowCount > 0)
-                dgvDO.FirstDisplayedScrollingRowIndex = Math.Max(0, Math.Min(top, dgvDO.RowCount - 1));
-            dgvDO.HorizontalScrollingOffset = left;
+            List<OrderCustomer> customers = SaleOrderReportData.CustomersOf(orders);
+            lstCustomer.BeginUpdate();
+            lstCustomer.Items.Clear();
+            lstCustomer.Items.AddRange(customers.ToArray());
+            lstCustomer.EndUpdate();
+            int index = old == null ? -1 : customers.FindIndex(c => c.Key == old.Key);
+            if (customers.Count > 0)
+                lstCustomer.SelectedIndex = Math.Max(0, index);
+            showCustomerOrders(doc);
         }
 
-        // แถบใบสั่งขายวาดเองทั้งแถวใน RowPostPaint
-        private void dgvDO_CellPainting(object sender, DataGridViewCellPaintingEventArgs e)
+        private void showCustomerOrders(string selectDoc)
         {
-            if (e.RowIndex >= 0 && rowKind(e.RowIndex) == SaleOrderReportData.RowSale)
-                e.Handled = true;
-        }
-
-        //  SO2611-000096  หินฝุ่น  04-V-033  หจก. เคพีเอ็น วัสดุ          สั่ง 1,500.00   ชั่งแล้ว 42.28   คงเหลือ 1,457.72 ตัน
-        private void dgvDO_RowPostPaint(object sender, DataGridViewRowPostPaintEventArgs e)
-        {
-            DataRowView row = dgvDO.Rows[e.RowIndex].DataBoundItem as DataRowView;
-            if (rowKind(row) != SaleOrderReportData.RowSale)
+            if (ordersShown == null)
                 return;
-            Rectangle all = new Rectangle(dgvDO.DisplayRectangle.Left, e.RowBounds.Top, dgvDO.DisplayRectangle.Width, e.RowBounds.Height);
-            Rectangle band = new Rectangle(all.Left, all.Top + BandGap, all.Width, BandHeight);
-            e.Graphics.FillRectangle(Brushes.White, all);
-            using (var back = new SolidBrush(BandBack))
-                e.Graphics.FillRectangle(back, band);
+            dgvDO.DataSource = SaleOrderReportData.OrdersOf(ordersShown, lstCustomer.SelectedItem as OrderCustomer);
+            foreach (DataGridViewRow row in dgvDO.Rows)
+                if (row.Cells["doc_no"].Value.ToString() == selectDoc)
+                    dgvDO.CurrentCell = row.Cells["doc_no"];
+            pnlDetail.Invalidate();
+        }
 
-            int right = band.Right - 12;
-            if (row["sale_no"].ToString() != "")
+        private void lstCustomer_DrawItem(object sender, DrawItemEventArgs e)
+        {
+            if (e.Index < 0)
+                return;
+            var customer = (OrderCustomer)lstCustomer.Items[e.Index];
+            using (var back = new SolidBrush((e.State & DrawItemState.Selected) != 0 ? SelectBack : Color.White))
+                e.Graphics.FillRectangle(back, e.Bounds);
+            using (var pen = new Pen(Line))
+                e.Graphics.DrawLine(pen, e.Bounds.Left, e.Bounds.Bottom - 1, e.Bounds.Right, e.Bounds.Bottom - 1);
+            int left = e.Bounds.Left + 10, width = e.Bounds.Width - 20;
+            text(e.Graphics, customer.Name == "" ? "(ไม่มีชื่อลูกค้า)" : customer.Name, fontGrid, customer.Missing ? MissText : Ink,
+                new Rectangle(left, e.Bounds.Top + 3, width, 24), false);
+            text(e.Graphics, customer.Code, fontSmall, Muted, new Rectangle(left, e.Bounds.Top + 26, width - 60, 19), false);
+            text(e.Graphics, customer.Count + " ใบ", fontSmall, Muted, new Rectangle(left + width - 60, e.Bounds.Top + 26, 60, 19), true);
+        }
+
+        //                                                  สั่ง      ชั่งแล้ว      คงเหลือ
+        //  ใบสั่งขาย   SO2611-000096  หินฝุ่น            1,500.00     42.28     1,457.72  ตัน
+        //  ใบส่งของ   DO2612-000945                       30.00         -        30.00  ตัน
+        //  หมายเหตุ   ...
+        private void pnlDetail_Paint(object sender, PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            using (var pen = new Pen(Color.FromArgb(200, 205, 212)))
+                g.DrawRectangle(pen, 0, 0, pnlDetail.Width - 1, pnlDetail.Height - 1);
+
+            DataRowView row = currentOrder();
+            if (row == null)
             {
-                right = bandText(e.Graphics, row["unit_name"].ToString(), fontSmall, Muted, right - 44, 44, band, false);
-                right = bandTotal(e.Graphics, "คงเหลือ", row["qty_rem"], fontBold, right, band);
-                right = bandTotal(e.Graphics, "ชั่งแล้ว", row["qty_tot"], fontGrid, right, band);
-                right = bandTotal(e.Graphics, "สั่ง", row["qty"], fontGrid, right, band);
+                text(g, "ไม่มีใบส่งของ", fontGrid, Muted, new Rectangle(14, 0, pnlDetail.Width - 28, pnlDetail.Height), false);
+                return;
             }
 
-            int left = band.Left + 8;
-            bandText(e.Graphics, row["doc_no"].ToString(), fontBold, BandText, left, 135, band, false);
-            bandText(e.Graphics, row["product_name"].ToString(), fontBold, BandText, left + 135, 105, band, false);
-            bandText(e.Graphics, row["customer_code"].ToString(), fontGrid, Muted, left + 240, 90, band, false);
-            bandText(e.Graphics, row["customer_name"].ToString(), fontGrid, Ink, left + 330, right - left - 340, band, false);
+            int unit = pnlDetail.Width - 52, column = 110, numbers = unit - 3 * column;
+            string[] heads = { "สั่ง", "ชั่งแล้ว", "คงเหลือ" };
+            for (int i = 0; i < 3; i++)
+                text(g, heads[i], fontSmall, Muted, new Rectangle(numbers + i * column, 6, column - 6, 22), true);
+
+            string saleNo = row["sale_no"].ToString();
+            detailName(g, 28, "ใบสั่งขาย", saleNo == "" ? "ไม่มีเลขใบสั่งขาย" : saleNo, saleNo == "" ? "" : row["product_name"].ToString(), numbers);
+            if (row["so_weighed"] != DBNull.Value)
+                detailNumbers(g, 28, numbers, column, row, "sale_qty", "so_weighed", "so_remaining");
+            else
+                text(g, totalsNote != "" ? totalsNote : saleNo == "" ? "" : "web app ยังไม่มียอดของใบสั่งขายนี้", fontSmall,
+                    totalsFailed ? MissText : Muted, new Rectangle(numbers - 60, 28, 3 * column + 100, 28), true);
+
+            detailName(g, 58, "ใบส่งของ", row["doc_no"].ToString(), "", numbers);
+            detailNumbers(g, 58, numbers, column, row, "qty", "qty_tot", "qty_rem");
+
+            string note = row["note"].ToString().Trim();
+            text(g, "หมายเหตุ", fontSmall, Muted, new Rectangle(14, 88, 80, 28), false);
+            text(g, note == "" ? "-" : note, fontSmall, Ink, new Rectangle(94, 88, pnlDetail.Width - 108, 28), false);
         }
 
-        // ความกว้างคงที่ ตัวเลขของทุกแถบจึงตรงกัน ; คืนขอบซ้าย
-        private int bandTotal(Graphics g, string label, object value, Font font, int right, Rectangle band)
+        private void detailName(Graphics g, int top, string label, string no, string stone, int right)
         {
-            decimal number;
-            bool known = decimal.TryParse(value.ToString(), out number);
-            right = bandText(g, known ? number.ToString("#,##0.00") : "-", font,
-                !known ? Muted : number < 0 ? Color.Red : Ink, right - 90, 90, band, true);
-            return bandText(g, label, fontSmall, Muted, right - 62, 62, band, true);
+            text(g, label, fontSmall, Muted, new Rectangle(14, top, 80, 28), false);
+            text(g, no, fontBold, Ink, new Rectangle(94, top, 150, 28), false);
+            text(g, stone, fontGrid, Ink, new Rectangle(244, top, right - 244, 28), false);
         }
 
-        private static int bandText(Graphics g, string text, Font font, Color color, int left, int width, Rectangle band, bool toRight)
+        private void detailNumbers(Graphics g, int top, int left, int column, DataRowView row, params string[] names)
         {
-            if (width > 0)
-                TextRenderer.DrawText(g, text, font, new Rectangle(left, band.Top, width, band.Height), color,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix |
-                    TextFormatFlags.EndEllipsis | (toRight ? TextFormatFlags.Right : TextFormatFlags.Left));
-            return left;
+            for (int i = 0; i < names.Length; i++)
+            {
+                decimal number;
+                bool known = decimal.TryParse(row[names[i]].ToString(), out number);
+                text(g, known ? number.ToString("#,##0.00") : "-", i == 2 ? fontBold : fontGrid,
+                    number < 0 ? Color.Red : Ink, new Rectangle(left + i * column, top, column - 6, 28), true);
+            }
+            text(g, row["unit_name"].ToString(), fontSmall, Muted, new Rectangle(left + 3 * column, top, 46, 28), false);
+        }
+
+        private static void text(Graphics g, string value, Font font, Color color, Rectangle area, bool toRight)
+        {
+            TextRenderer.DrawText(g, value, font, area, color, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine |
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis |
+                (toRight ? TextFormatFlags.Right : TextFormatFlags.Left));
         }
 
         // ใบของวันนี้เว็บมักยังไม่มี : ดูย้อนหลังเพื่อได้ยอดจากใบก่อนหน้าของใบสั่งขายเดียวกัน
@@ -264,31 +290,35 @@ namespace SerialPortListener
         // ดึงนอก UI thread : เลือกใบส่งของได้ทันทีไม่ต้องรอ ; ดึงไม่ได้ก็ยังเลือกได้
         private async void loadSaleOrderTotals(DataTable dt, DateTime date)
         {
-            lbSaleOrder.ForeColor = Color.DimGray;
-            lbSaleOrder.Text = "กำลังดึงยอดใบสั่งขาย...";
+            showTotalsNote("กำลังดึงยอด...", false);
             try
             {
                 List<SaleOrderReportItem> items = await Task.Run(() =>
                     SaleOrderReportApi.FetchAsync(new Datalayer(), date.AddDays(-SaleOrderDays), date, "", ""));
                 if (IsDisposed || ordersShown != dt)
                     return; // กดค้นหาใหม่แล้ว
-                int missing = SaleOrderReportData.FillTotals(dt, items);
-                showOrders(dt);
-                lbSaleOrder.Text = missing == 0 ? "" : "ยอดใบสั่งขายที่ว่าง " + missing + " ใบ : web app ยังไม่มีใบส่งของของใบสั่งขายนี้";
+                SaleOrderReportData.FillTotals(dt, items);
+                showTotalsNote("", false);
             }
             catch (Exception ex)
             {
                 if (IsDisposed || ordersShown != dt)
                     return;
-                lbSaleOrder.ForeColor = MissText;
-                lbSaleOrder.Text = "ดึงยอดใบสั่งขายไม่ได้ : " + ex.GetBaseException().Message;
+                showTotalsNote("ดึงยอดไม่ได้ : " + ex.GetBaseException().Message, true);
             }
+        }
+
+        private void showTotalsNote(string note, bool failed)
+        {
+            totalsNote = note;
+            totalsFailed = failed;
+            pnlDetail.Invalidate();
         }
 
         private void buildDoWarnPanel()
         {
             gridTop = dgvDO.Top;
-            gridHeight = dgvDO.Height;
+            dgvDOLeft = dgvDO.Left;
 
             pnlDoWarn = new DoWarnPanel
             {
@@ -312,11 +342,15 @@ namespace SerialPortListener
             pnlOffline.BringToFront();
         }
 
-        // จัดตำแหน่ง: แถบออฟไลน์ -> กล่องรหัสที่ไม่พบ -> ตาราง (ใช้พื้นที่เดิมของตารางใน Designer)
+        // จัดตำแหน่ง: แถบออฟไลน์ -> กล่องรหัสที่ไม่พบ -> ตาราง (ลูกค้าซ้าย ใบส่งของขวา ; เต็มพื้นที่เหนือปุ่มเลือก)
         private void layoutDoPanels()
         {
             int y = gridTop;
-            int bottom = gridTop + gridHeight;
+            int bottom = btSelect.Top - 10;
+            int left = dgvDOLeft, width = ClientSize.Width - 2 * left;
+            if (bottom - y < 200)
+                return; // ย่อหน้าต่างเก็บ
+            pnlOffline.Width = pnlDoWarn.Width = width;
 
             pnlOffline.Visible = !string.IsNullOrEmpty(OfflineReason);
             if (pnlOffline.Visible)
@@ -343,8 +377,10 @@ namespace SerialPortListener
                 pnlDoWarn.Visible = false;
             }
 
-            dgvDO.Top = y;
-            dgvDO.Height = bottom - y;
+            int right = left + CustomerWidth + 10;
+            lstCustomer.SetBounds(left, y, CustomerWidth, bottom - y);
+            dgvDO.SetBounds(right, y, left + width - right, bottom - y - DetailHeight - 8);
+            pnlDetail.SetBounds(right, bottom - DetailHeight, dgvDO.Width, DetailHeight);
         }
 
         private static bool rowFlag(DataRowView row, string column)
@@ -821,7 +857,7 @@ namespace SerialPortListener
 
         private void dgvDO_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
-            // ใบส่งของที่เลือกไม่ได้: พื้นแถวแดงอ่อน + เลขที่ใบเป็นตัวแดง + tooltip บอกเหตุผล
+            // ใบส่งของที่เลือกไม่ได้: พื้นแถวแดงอ่อน + เลขที่ใบ / หินที่ไม่พบเป็นตัวแดง + tooltip บอกเหตุผล
             if (e.RowIndex >= 0)
             {
                 DataGridViewRow gridRow = dgvDO.Rows[e.RowIndex];
@@ -833,7 +869,7 @@ namespace SerialPortListener
                     {
                         e.CellStyle.BackColor = MissRowBack;
                         string col = dgvDO.Columns[e.ColumnIndex].Name;
-                        if (col == "doc_no" || (col == "product_code" && !rowFlag(row, "has_stone")))
+                        if (col == "doc_no" || (col == "product_name" && !rowFlag(row, "has_stone")))
                         {
                             e.CellStyle.ForeColor = MissText;
                             e.CellStyle.SelectionForeColor = MissText;
@@ -843,27 +879,25 @@ namespace SerialPortListener
                 }
             }
 
-            // ตัวเลข : 0 = "-" สีจาง ให้เห็นเฉพาะช่องที่มีค่า ; ติดลบ (ชั่งเกิน) = แดง
-            string name = e.RowIndex < 0 ? "" : dgvDO.Columns[e.ColumnIndex].Name;
-            bool trips = name == "car_customer_rem" || name == "car_company_rem";
+            // ติดลบ (ชั่งเกิน) = แดง
             decimal number;
-            if ((trips || name == "qty2" || name == "qty_tot" || name == "qty_rem")
+            if (e.RowIndex >= 0 && dgvDO.Columns[e.ColumnIndex].Name == "qty_rem"
                 && e.Value != null && decimal.TryParse(e.Value.ToString(), out number))
             {
-                e.Value = number == 0 ? "-" : number.ToString(trips ? "#,##0" : "#,##0.00");
+                e.Value = number.ToString("#,##0.00");
                 e.FormattingApplied = true;
-                if (number <= 0)
-                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = number < 0 ? Color.Red : Muted;
+                if (number < 0)
+                    e.CellStyle.ForeColor = e.CellStyle.SelectionForeColor = Color.Red;
             }
         }
 
         private void prepareDataDOToMainForm()
         {
             // บล็อกใบส่งของที่ไม่พบรหัสลูกค้า / รหัสหินในเครื่อง (เหมือน selectDeliveryOrder ใน web app)
-            DataRowView selected = dgvDO.CurrentRow != null ? dgvDO.CurrentRow.DataBoundItem as DataRowView : null;
-            if (selected == null || rowKind(selected) != SaleOrderReportData.RowOrder)
+            DataRowView selected = currentOrder();
+            if (selected == null)
             {
-                MessageBox.Show("กรุณาเลือกแถวใบส่งของ (DO)", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("กรุณาเลือกใบส่งของ (DO)", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             string missing = doMissingText(selected);
@@ -903,7 +937,7 @@ namespace SerialPortListener
             mainForm.resetFromDO();
 
             DataDO data_do = new DataDO();
-            if (dgvDO.Rows.Count > 1)
+            if (dgvDO.CurrentRow != null) // ลูกค้าหนึ่งรายมีใบเดียวได้
             {
                 data_do.do_id = dgvDO.CurrentRow.Cells["do_id2"].Value.ToString();
                 data_do.docNo = dgvDO.CurrentRow.Cells["doc_no"].Value.ToString();
@@ -992,6 +1026,7 @@ namespace SerialPortListener
                         DataTable dt = new DataTable();
                         adt.Fill(dt);
                         SaleOrderReportData.AddTotalColumns(dt);
+                        SaleOrderReportData.AddOrderListColumns(dt);
                         showOrders(dt);
                         showDoMissingWarn(dt);
                         loadSaleOrderTotals(dt, dateMainForm);
