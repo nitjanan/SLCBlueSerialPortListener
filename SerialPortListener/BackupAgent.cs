@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace SerialPortListener
 {
@@ -12,6 +13,7 @@ namespace SerialPortListener
     {
         public const string Argument = "/backup";
         private const int CheckEverySeconds = 30;
+        private const string StartupKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
         private static readonly string AgentName = "SLCBackup_" + Application.ProductName;
         private static readonly string CopyPath = Path.Combine(Utils.AppDataDir, "backup", "SLCBackup.exe");
@@ -35,6 +37,8 @@ namespace SerialPortListener
             try
             {
                 string program = Application.ExecutablePath;
+                string arguments = Argument + " \"" + program + "\"";
+                StartWithWindows("\"" + CopyPath + "\" " + arguments);
                 bool sameVersion = IsSameFile(program, CopyPath);
                 if (IsRunning())
                 {
@@ -44,7 +48,7 @@ namespace SerialPortListener
                 if (!sameVersion)
                     CopyProgram(program);
 
-                Process.Start(new ProcessStartInfo(CopyPath, Argument + " \"" + program + "\"")
+                Process.Start(new ProcessStartInfo(CopyPath, arguments)
                 {
                     UseShellExecute = false,
                     WorkingDirectory = Path.GetDirectoryName(CopyPath),
@@ -66,11 +70,33 @@ namespace SerialPortListener
                 if (!first)
                     return;
                 stop.Reset();
-                do
+                while (File.Exists(program))
                 {
                     Check();
+                    if (stop.WaitOne(TimeSpan.FromSeconds(CheckEverySeconds)))
+                        return;
                 }
-                while (!stop.WaitOne(TimeSpan.FromSeconds(CheckEverySeconds)) && File.Exists(program));
+                StartWithWindows(null);
+            }
+        }
+
+        // รายการเริ่มต้นของ Windows (Startup) ของผู้ใช้นี้ ; null = เอาออก
+        // ผู้ใช้ปิดรายการนี้ใน Task Manager ได้ Windows จำแยกไว้ เปิดโปรแกรมใหม่ไม่ไปเปิดกลับ
+        private static void StartWithWindows(string command)
+        {
+            try
+            {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(StartupKey))
+                {
+                    if (command == null)
+                        key.DeleteValue(AgentName, false);
+                    else if (command != key.GetValue(AgentName) as string)
+                        key.SetValue(AgentName, command);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("ตั้งให้เริ่มพร้อม Windows ไม่สำเร็จ: " + ex.Message);
             }
         }
 
