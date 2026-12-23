@@ -678,7 +678,6 @@
             this.tbCarLicense.TabIndex = 16;
             this.tbCarLicense.Tag = "";
             this.tbCarLicense.TextChanged += new System.EventHandler(this.tbCarLicense_TextChanged);
-            this.tbCarLicense.KeyUp += new System.Windows.Forms.KeyEventHandler(this.tbCarLicense_KeyUp);
             this.tbCarLicense.Leave += new System.EventHandler(this.tbCarLicense_Leave);
             // 
             // tbCarCity

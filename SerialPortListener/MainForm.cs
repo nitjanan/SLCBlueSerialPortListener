@@ -2479,6 +2479,7 @@ namespace SerialPortListener
 
         private async Task saveCore()
         {
+            finishCarLookup();
             try
             {
                 if (!checkHistoricalDateConstraint())
@@ -2585,6 +2586,7 @@ namespace SerialPortListener
 
         private async Task<bool> autoSaveCore()
         {
+            finishCarLookup();
             if (!checkHistoricalDateConstraint())
             {
                 return false;
@@ -5254,9 +5256,27 @@ namespace SerialPortListener
             calculateWeight();
         }
 
+        // ค้นทีม/จังหวัด/ขนส่งของรถ หลังหยุดพิมพ์ทะเบียน : ค้นทุกครั้งที่กดแป้นทำให้ตัวอักษรขึ้นช้า
+        private System.Windows.Forms.Timer carLookupTimer;
+
         private void tbCarLicense_TextChanged(object sender, EventArgs e)
         {
-            fillCarTeamCombo();
+            if (!tbCarLicense.Modified)
+            {
+                // โปรแกรมใส่ค่าเอง (เปิดรายการเดิม / ล้างหน้าจอ) : โค้ดที่เรียกใส่ทีมต่อทันที จึงต้องค้นให้เสร็จก่อน
+                if (carLookupTimer != null)
+                    carLookupTimer.Stop();
+                fillCarTeamCombo();
+                return;
+            }
+
+            if (carLookupTimer == null)
+            {
+                carLookupTimer = new System.Windows.Forms.Timer(components) { Interval = 300 };
+                carLookupTimer.Tick += (s, args) => finishCarLookup();
+            }
+            carLookupTimer.Stop();
+            carLookupTimer.Start();
 
             /*
             if (tbCarLicense != null && tbCarLicense.Text != "")
@@ -5289,6 +5309,27 @@ namespace SerialPortListener
             }
             */
 
+        }
+
+        // ค้นที่ค้างอยู่ให้เสร็จ : เรียกเมื่อหยุดพิมพ์ ออกจากช่อง หรือก่อนบันทึก
+        private void finishCarLookup()
+        {
+            if (carLookupTimer == null || !carLookupTimer.Enabled)
+                return;
+            carLookupTimer.Stop();
+
+            bool connected = dl.connect(); // ใช้การเชื่อมต่อเดียวทั้งสองคำสั่ง
+            try
+            {
+                if (!connected)
+                    return;
+                fillCarTeamCombo();
+                findLastCityAndTransport();
+            }
+            finally
+            {
+                dl.close();
+            }
         }
 
         private void tbCarTeam_Click(object sender, EventArgs e)
@@ -5955,7 +5996,7 @@ namespace SerialPortListener
             try
             {
                 dl.connect();
-                OdbcDataReader reader = pgCommand.ExecuteReader();
+                using (OdbcDataReader reader = pgCommand.ExecuteReader())
                 while (reader.Read())
                 {
                     string id = reader["รหัสทีม"].ToString();
@@ -6156,14 +6197,9 @@ namespace SerialPortListener
 
         }
 
-        private void tbCarLicense_KeyUp(object sender, KeyEventArgs e)
-        {
-            findLastCityByCarLicense();
-            findLastTransportByCarLicense();
-        }
-
         private void tbCarLicense_Leave(object sender, EventArgs e)
         {
+            finishCarLookup();
             GetWeightInOnShortLine();
         }
 
@@ -6270,75 +6306,41 @@ namespace SerialPortListener
             GetWeightInOnShortLine();
         }
 
-        private void findLastCityByCarLicense()
+        // จังหวัดและขนส่งจากรายการชั่งล่าสุดของรถคันนี้ ; ไม่เคยชั่ง = ว่าง
+        private void findLastCityAndTransport()
         {
-            if (tbCarLicense != null && tbCarLicense.Text != "")
+            string city = "";
+            string transport = "";
+            if (tbCarLicense.Text != "")
             {
-                //sql
-                OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                //pgCommand.CommandText = "SELECT รหัสทีม FROM public.base_car where ชื่อรถร่วม = '" + tbCarLicense.Text + "' ";
-                pgCommand.CommandText = "SELECT จังหวัด from weight where ทะเบียนรถ = ? order by weight_id  desc LIMIT 1 ";
-                pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
                 try
                 {
-                    collCarTeam.Clear();
                     dl.connect();
-                    OdbcDataReader reader = pgCommand.ExecuteReader();
-                    while (reader.Read())
+                    using (OdbcCommand pgCommand = dl.sqlConn().CreateCommand())
                     {
-                        string rdStr = reader["จังหวัด"].ToString();
-                        tbCarCity.Text = rdStr;
-                    }
-                    //sql รีเซตค่าหากหาข้อมูลไม่เจอ
-                    if (!reader.HasRows)
-                    {
-                        tbCarCity.Text = "";
+                        pgCommand.CommandText = "SELECT จังหวัด, ขนส่ง from weight where ทะเบียนรถ = ? order by weight_id desc LIMIT 1";
+                        pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
+                        using (OdbcDataReader reader = pgCommand.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                city = reader["จังหวัด"].ToString();
+                                transport = reader["ขนส่ง"].ToString();
+                            }
+                        }
                     }
                 }
                 catch (Exception)
                 {
+                    return; // ค้นไม่ได้ : คงค่าเดิมไว้
                 }
-                dl.close();
-            }
-            else
-            {
-                tbCarCity.Text = "";
-            }
-        }
-
-        private void findLastTransportByCarLicense()
-        {
-            if (tbCarLicense != null && tbCarLicense.Text != "")
-            {
-                //sql
-                OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT ขนส่ง from weight where ทะเบียนรถ = ? order by weight_id  desc LIMIT 1 ";
-                pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
-                try
+                finally
                 {
-                    collCarTeam.Clear();
-                    dl.connect();
-                    OdbcDataReader reader = pgCommand.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        string rdStr = reader["ขนส่ง"].ToString();
-                        cbbTransport.Text = rdStr;
-                    }
-                    //sql รีเซตค่าหากหาข้อมูลไม่เจอ
-                    if (!reader.HasRows)
-                    {
-                        cbbTransport.Text = "";
-                    }
+                    dl.close();
                 }
-                catch (Exception)
-                {
-                }
-                dl.close();
             }
-            else
-            {
-                cbbTransport.Text = "";
-            }
+            tbCarCity.Text = city;
+            cbbTransport.Text = transport;
         }
 
         private void setDataCleanByCustomerAndStoneType()
