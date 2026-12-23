@@ -160,11 +160,12 @@ namespace SerialPortListener
             Controls.Add(pnlDetail);
             dgvDO.SelectionChanged += (s, e) => pnlDetail.Invalidate();
 
-            // ขยายหน้าต่างเท่าที่จอมี
+            // เตี้ยกว่าหน้าชั่งเล็กน้อย ; กว้างขึ้นเท่าที่จอมี
             label3.Anchor = cbbSearchDO.Anchor = btSearchDO.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             btSelect.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
             Size screen = Screen.FromPoint(Cursor.Position).WorkingArea.Size;
-            Size += new Size(Math.Max(0, Math.Min(60, screen.Width - Width)), Math.Max(0, Math.Min(300, screen.Height - Height)));
+            Size = new Size(Width + Math.Max(0, Math.Min(60, screen.Width - Width)),
+                Math.Max(Height, Math.Min(mainForm.Height - 40, screen.Height)));
         }
 
         private void setColumn(string name, string header, int width, int position)
