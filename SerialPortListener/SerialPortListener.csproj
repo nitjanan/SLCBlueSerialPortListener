@@ -503,6 +503,9 @@
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="SqlParams.cs" />
+    <Compile Include="BackupAgent.cs" />
+    <Compile Include="BackupJob.cs" />
+    <Compile Include="BackupSchedule.cs" />
     <Compile Include="SearchCombo.cs" />
     <Compile Include="SaleOrderReportApi.cs" />
     <Compile Include="UserScaleSync.cs" />

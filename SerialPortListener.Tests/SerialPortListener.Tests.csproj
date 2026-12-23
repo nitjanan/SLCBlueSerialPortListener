@@ -54,6 +54,10 @@
     <Compile Include="..\SerialPortListener\SearchCombo.cs">
       <Link>SearchCombo.cs</Link>
     </Compile>
+    <Compile Include="BackupScheduleTests.cs" />
+    <Compile Include="..\SerialPortListener\BackupSchedule.cs">
+      <Link>BackupSchedule.cs</Link>
+    </Compile>
     <Compile Include="SqlParamsTests.cs" />
     <Compile Include="..\SerialPortListener\SqlParams.cs">
       <Link>SqlParams.cs</Link>

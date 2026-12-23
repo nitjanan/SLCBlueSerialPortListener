@@ -221,6 +221,12 @@ namespace SerialPortListener
             // เช็คอัพเดทแบบเงียบตอนเปิดโปรแกรม — ถ้าเชื่อมต่อ Server ไม่ได้ต้องไม่ทำให้ฟอร์มเปิดไม่ขึ้น
             // ใช้ BeginInvoke ให้รันหลังจากฟอร์มแสดงผลเสร็จแล้ว และไม่ await ใน constructor (fire-and-forget)
             this.Load += async (s, e) => await CheckForUpdateAsync(silent: true);
+            this.Shown += (s, e) =>
+            {
+                string warning = BackupAgent.Warning();
+                if (warning != null)
+                    MessageBox.Show(this, warning, "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
 
             // _spManager.StartListening();
         }
