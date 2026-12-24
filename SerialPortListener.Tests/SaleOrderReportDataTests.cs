@@ -61,6 +61,17 @@ namespace SerialPortListener.Tests
         }
 
         [TestMethod]
+        public void ToTable_OrderRemaining_ComesFromWebOnly()
+        {
+            SaleOrderReportItem item = Item(1, "SO-001", "หิน 3/4", 500m, "DO-1", "DO-2");
+            item.orders[0].remaining = -15.80m; // ไม่คำนวณเอง (50 - 20)
+            item.orders[1].remaining = null;    // ใบยกเลิก หรือ web app รุ่นที่ยังไม่ส่งค่านี้
+            DataTable t = SaleOrderReportData.ToTable(new[] { item });
+            Assert.AreEqual(-15.80m, t.Rows[0]["do_remaining"]);
+            Assert.AreEqual(DBNull.Value, t.Rows[1]["do_remaining"]);
+        }
+
+        [TestMethod]
         public void ToTable_DeliveryDate_IsDayMonthGregorianYear_EvenInThaiCulture()
         {
             var old = System.Threading.Thread.CurrentThread.CurrentCulture;
