@@ -34,6 +34,7 @@ namespace SerialPortListener
         public string comp_code { get; set; }
         public decimal? qty { get; set; }
         public decimal weighed { get; set; }
+        public decimal? remaining { get; set; } // ว่าง = ใบยกเลิก / ไม่รู้จำนวน
         public string status { get; set; }
         public string status_text { get; set; } // ข้อความที่แสดง ; ว่าง = ใบปกติ
     }
@@ -68,6 +69,7 @@ namespace SerialPortListener
             table.Columns.Add("do_comp", typeof(string));
             table.Columns.Add("do_qty", typeof(decimal));
             table.Columns.Add("do_weighed", typeof(decimal));
+            table.Columns.Add("do_remaining", typeof(decimal));
             table.Columns.Add("do_status", typeof(string));
 
             foreach (SaleOrderReportItem item in items)
@@ -93,6 +95,7 @@ namespace SerialPortListener
                 order == null ? DBNull.Value : (object)order.comp_code,
                 order == null ? DBNull.Value : Db(order.qty),
                 order == null ? DBNull.Value : (object)order.weighed,
+                order == null ? DBNull.Value : Db(order.remaining),
                 order == null ? DBNull.Value : (object)(order.status_text ?? ""));
         }
 
