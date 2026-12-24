@@ -95,6 +95,7 @@ namespace SerialPortListener
         {
             using (HttpClient client = new HttpClient { Timeout = CheckTimeout })
             {
+                WeightMirrorSync.AddUserAgent(client);   // WAF มองว่า request ไม่มี User-Agent เป็นบอท
                 string loginJson = JsonConvert.SerializeObject(new { username, password });
                 HttpResponseMessage resp = await client.PostAsync(
                     $"{url.TrimEnd('/')}/jwt/create/",
