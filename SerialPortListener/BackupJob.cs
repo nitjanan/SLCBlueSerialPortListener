@@ -75,6 +75,7 @@ namespace SerialPortListener
         public DateTime? LastSuccess;
         public DateTime? LastError;
         public string Error = "";
+        public string Note = ""; // สำเร็จแต่ไม่ครบ เช่น ข้ามข้อมูล weight_log
 
         public static BackupStatus Load()
         {
@@ -93,6 +94,7 @@ namespace SerialPortListener
                             case "LastSuccess": status.LastSuccess = Time(value); break;
                             case "LastError": status.LastError = Time(value); break;
                             case "Error": status.Error = value; break;
+                            case "Note": status.Note = value; break;
                         }
                     }
             }
@@ -111,6 +113,7 @@ namespace SerialPortListener
                 "LastSuccess=" + Text(LastSuccess),
                 "LastError=" + Text(LastError),
                 "Error=" + Error.Replace("\r", " ").Replace("\n", " "),
+                "Note=" + Note,
             });
         }
 
@@ -132,6 +135,8 @@ namespace SerialPortListener
     {
         private const string OdbcDsnName = "PostgreSQLS";
         public const string PartialExtension = ".partial";
+        // ข้อมูลไม่สำคัญ : อ่านไม่ได้ (เช่น page เสีย) ต้องไม่ทำให้สำรองทั้งฐานไม่ได้
+        private const string OptionalTable = "weight_log";
 
         // คืน path ของไฟล์ ; ไม่สำเร็จ throw พร้อมสาเหตุ
         // ที่อยู่ฐานอ่านจาก ODBC ตัวเดียวกับที่โปรแกรมใช้ชั่งใหม่ทุกครั้ง : IP เปลี่ยนแก้ที่ ODBC ที่เดียว
@@ -150,15 +155,33 @@ namespace SerialPortListener
                 dsn.Database + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".backup");
             // ไฟล์ที่ยังไม่เสร็จต้องไม่ดูเหมือนไฟล์สำรองที่ใช้ได้
             string partial = file + PartialExtension;
+            string note = "";
             try
             {
                 log($"Backup {dsn.Database} ({dsn.Host}) -> {file}");
                 string lastLine = "";
-                int exitCode = await DumpAsync(config.PgDumpPath, dsn, partial, line =>
+                bool optionalTableFailed = false;
+                Action<string> watch = line =>
                 {
                     lastLine = line;
+                    if (line.IndexOf("table \"" + OptionalTable + "\" failed", StringComparison.OrdinalIgnoreCase) >= 0)
+                        optionalTableFailed = true;
                     log(line);
-                });
+                };
+                int exitCode = await DumpAsync(config.PgDumpPath, dsn, partial, "", watch);
+                if (exitCode != 0 && optionalTableFailed)
+                {
+                    // โครงสร้างตารางยังอยู่ในไฟล์ ขาดแค่ข้อมูลของตารางนี้
+                    log($"สำรองตาราง {OptionalTable} ไม่ได้ ลองใหม่โดยข้ามข้อมูลตารางนี้");
+                    exitCode = await DumpAsync(config.PgDumpPath, dsn, partial,
+                        $"--exclude-table-data=public.{OptionalTable} ", watch);
+                    if (exitCode == 0)
+                    {
+                        file = file.Substring(0, file.Length - ".backup".Length) + $"_no_{OptionalTable}.backup";
+                        note = $"ไม่รวมข้อมูล {OptionalTable} เพราะอ่านไม่ได้";
+                        log(note);
+                    }
+                }
                 if (exitCode != 0)
                     throw new Exception($"pg_dump ไม่สำเร็จ (exit code {exitCode}) {lastLine}");
                 File.Move(partial, file);
@@ -173,18 +196,19 @@ namespace SerialPortListener
             status.LastSuccess = DateTime.Now;
             status.LastError = null;
             status.Error = "";
+            status.Note = note;
             status.Save();
             return file;
         }
 
-        private static async Task<int> DumpAsync(string pgDumpPath, Dsn dsn, string file, Action<string> log)
+        private static async Task<int> DumpAsync(string pgDumpPath, Dsn dsn, string file, string extraArgs, Action<string> log)
         {
             string port = string.IsNullOrEmpty(dsn.Port) ? "5432" : dsn.Port;
             var psi = new ProcessStartInfo
             {
                 FileName = pgDumpPath,
                 // -w : ไม่ถามรหัสผ่าน ไม่งั้นค้างรอโดยไม่มีหน้าต่าง
-                Arguments = $"-w -h {dsn.Host} -p {port} -U {dsn.Username} -F c -b -f \"{file}\" {dsn.Database}",
+                Arguments = $"-w -h {dsn.Host} -p {port} -U {dsn.Username} -F c -b {extraArgs}-f \"{file}\" {dsn.Database}",
                 UseShellExecute = false,
                 RedirectStandardError = true,
                 CreateNoWindow = true,

@@ -1652,7 +1652,8 @@ namespace SerialPortListener
             if (status.LastError != null)
                 lbLastAutoBackup.Text = $"{status.LastError:yyyy-MM-dd HH:mm:ss} ไม่สำเร็จ";
             else if (status.LastSuccess != null)
-                lbLastAutoBackup.Text = $"{status.LastSuccess:yyyy-MM-dd HH:mm:ss} สำเร็จ";
+                lbLastAutoBackup.Text = $"{status.LastSuccess:yyyy-MM-dd HH:mm:ss} สำเร็จ" +
+                    (status.Note == "" ? "" : $" ({status.Note})");
         }
         private void btnBrowsePgDump_Click(object sender, EventArgs e)
         {
@@ -1738,7 +1739,9 @@ namespace SerialPortListener
             {
                 string file = await BackupJob.RunAsync(BackupConfigOnScreen(), progress.Log);
                 progress.Log("===== Backup Success =====");
-                MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + file, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                string note = BackupStatus.Load().Note;
+                MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + file + (note == "" ? "" : "\r\n" + note), "Backup", MessageBoxButtons.OK,
+                    note == "" ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {

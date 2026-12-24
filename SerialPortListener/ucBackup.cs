@@ -33,13 +33,16 @@ namespace SerialPortListener
 
             ApplyRestorePermission();
             VisibleChanged += (s, e) => ApplyRestorePermission();
-            groupBox5.Visible = WeightMirrorSync.Enabled;   // ระบบสำเนาปิดอยู่ ซ่อนปุ่มกู้ข้อมูล
         }
 
-        // ปุ่มกู้ข้อมูลกดได้เฉพาะ user ที่มีสิทธิ์ add_setting (isPermissionAddSetting)
+        // ปุ่มกู้ข้อมูลแสดงเฉพาะ user ที่มีสิทธิ์ add_setting (isPermissionAddSetting) ; user อื่นไม่เห็นกล่องนี้เลย
+        // ไม่ขึ้นกับ WeightMirrorSync.Enabled : ปิดการส่งสำเนาอยู่ก็ยังกู้ได้ (ดึงรายการที่อัพโหลดแล้ว + สำเนาที่มีบน server)
+        // เรียกซ้ำทุกครั้งที่หน้านี้ถูกแสดง จึงตามการ login/logout ทัน
         private void ApplyRestorePermission()
         {
-            btRestoreMirror.Enabled = Globals.isPermissionAddSetting();
+            bool allowed = Globals.isPermissionAddSetting();
+            groupBox5.Visible = allowed;
+            btRestoreMirror.Enabled = allowed;
         }
 
         // ปุ่ม "ตรวจสอบอัพเดท" ถูกย้ายมาไว้ที่ ucBackup แต่ logic การเช็ค/ติดตั้งอัพเดทยังอยู่ที่ MainForm
@@ -62,8 +65,6 @@ namespace SerialPortListener
         private async void btRestoreMirror_Click(object sender, EventArgs e)
         {
             IWin32Window owner = FindForm();
-            if (!WeightMirrorSync.Enabled)
-                return;
             if (!Globals.isPermissionAddSetting())
             {
                 MessageBox.Show(owner, "คุณไม่มีสิทธิ์กู้ข้อมูล", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
