@@ -29,32 +29,26 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerReport = new List<string>();
         // save new keywords
-        List<string> listNewCustomerNameReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalInvoiceReport = new List<string>();
         // save new keywords
-        List<string> listNewInvoiceReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalCorpReport = new List<string>();
         // save new keywords
-        List<string> listNewCorpReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalCCReport = new List<string>();
         // save new keywords
-        List<string> listNewCCReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalProductReport = new List<string>();
         // save new keywords
-        List<string> listNewProductReport = new List<string>();
 
         // Bind default keywords
         List<string> listOriginalDOReport = new List<string>();
         // save new keywords
-        List<string> listNewDOReport = new List<string>();
 
         public ucReport()
         {
@@ -321,9 +315,37 @@ namespace SerialPortListener
 
         private void ucReport_Load(object sender, EventArgs e)
         {
+            arrangeDeliveryOrderTab();
             //this.weightTableAdapter.Fill(this.truckDataSet.weight);
             //this.weightBindingSource.Filter = string.Format("วันที่ = '" + tbdateTo.Text + "' AND ( NOT น้ำหนักรวม = 0.00 OR  รหัสลูกค้า = '999' ) ");
             setDataWeightToDTGV();
+        }
+
+        // หน้านี้ถูกขยายตามฟอนต์ของ MainForm แต่ ComboBox กับช่องวันที่สูงคงที่ ช่องจึงเหลื่อมกัน
+        // จัดหลังขยายเสร็จ : ทุกช่องสูงเท่ากัน ระยะแถวเท่ากัน ขอบซ้าย-ขวาตรงกัน ป้ายอยู่กลางแถว
+        private void arrangeDeliveryOrderTab()
+        {
+            int left = cbbDOCutomerName.Left, right = cbbDOCutomerName.Right, height = cbbDOCutomerName.Height;
+            int top = cbbDOCutomerName.Top, gap = dtFromDO.Top - top;
+
+            foreach (DateTimePicker dt in new[] { dtFromDO, dtToDO })
+            {
+                dt.MinimumSize = new Size(0, height);
+                dt.Top = top + gap;
+            }
+            dtFromDO.Left = left;
+            dtToDO.Width = dtFromDO.Width;
+            dtToDO.Left = right - dtToDO.Width;
+            sbDOSaleNo.SetBounds(left, top + 2 * gap, right - left, height);
+
+            label60.Top = top + (height - label60.Height) / 2;
+            label59.Top = label58.Top = top + gap + (height - label59.Height) / 2;
+            lbDOSaleNo.Top = top + 2 * gap + (height - lbDOSaleNo.Height) / 2;
+
+            int space = btPrintSaleOrder.Left - btPrintDO.Right;
+            btPrintDO.Width = btPrintSaleOrder.Width = (right - left - space) / 2;
+            btPrintDO.Left = left;
+            btPrintSaleOrder.Left = right - btPrintSaleOrder.Width;
         }
 
         private void tcReport_SelectedIndexChanged(object sender, EventArgs e)
@@ -966,53 +988,14 @@ namespace SerialPortListener
 
         private void cbbCustomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerReport, listNewCustomerNameReport);
+            SearchCombo.Filter(cbbCustomerName, listOriginalCustomerReport);
         }
 
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
-        {
 
-            try
-            {
-                //clear combobox
-                cb.Items.Clear();
-                //clear listNew
-                listNew.Clear();
-
-                foreach (var item in listOriginal)
-                {
-                    // call ToLower() .. not case sensitive
-                    if (item.ToLower().Contains(cb.Text))
-                    {
-                        //add to ListNew
-                        listNew.Add(item);
-                    }
-                }
-
-                if (listNew.Count > 0)
-                {
-                    cb.Items.AddRange(listNew.ToArray());
-                    cb.SelectionStart = cb.Text.Length;
-                    Cursor = Cursors.Default;
-                    // Automatically pop up drop-down
-                    cb.DroppedDown = true;
-                }
-                else
-                {
-                    cb.Items.AddRange(listOriginal.ToArray());
-                    cb.DroppedDown = false;
-                }
-
-
-            }
-            catch (Exception)
-            {
-
-            }
-        }
 
         private void cbbCustomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerName);
             try
             {
                 tbCustomerId.Text = cbbCustomerName.Text.Substring(0, cbbCustomerName.Text.IndexOf(" : "));
@@ -1026,11 +1009,12 @@ namespace SerialPortListener
 
         private void cbbInvoiceCutomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbInvoiceCutomerName, listOriginalInvoiceReport, listNewInvoiceReport);
+            SearchCombo.Filter(cbbInvoiceCutomerName, listOriginalInvoiceReport);
         }
 
         private void cbbInvoiceCutomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbInvoiceCutomerName);
             try
             {
                 tbInvoiceCutomerId.Text = cbbInvoiceCutomerName.Text.Substring(0, cbbInvoiceCutomerName.Text.IndexOf(" : "));
@@ -1568,6 +1552,7 @@ namespace SerialPortListener
 
         private void cbbCorpName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCorpName);
             try
             {
                 tbCorpId.Text = cbbCorpName.Text.Substring(0, cbbCorpName.Text.IndexOf(" : "));
@@ -1634,11 +1619,12 @@ namespace SerialPortListener
 
         private void cbbCorpName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCorpName, listOriginalCorpReport, listNewCorpReport);
+            SearchCombo.Filter(cbbCorpName, listOriginalCorpReport);
         }
 
         private void cbbCCName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCCName);
             try
             {
                 tbCCId.Text = cbbCCName.Text.Substring(0, cbbCCName.Text.IndexOf(" : "));
@@ -1652,11 +1638,12 @@ namespace SerialPortListener
 
         private void cbbCCName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCCName, listOriginalCCReport, listNewCCReport);
+            SearchCombo.Filter(cbbCCName, listOriginalCCReport);
         }
 
         private void cbbProductName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbProductName);
             try
             {
                 tbProductCustomerId.Text = cbbProductName.Text.Substring(0, cbbProductName.Text.IndexOf(" : "));
@@ -1670,7 +1657,7 @@ namespace SerialPortListener
 
         private void cbbProductName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbProductName, listOriginalProductReport, listNewProductReport);
+            SearchCombo.Filter(cbbProductName, listOriginalProductReport);
         }
 
         private void setMillIdToTextbox(TextBox millId, TextBox millName)
@@ -1827,8 +1814,67 @@ namespace SerialPortListener
             fp.ShowDialog();
         }
 
+        // ยอดตามใบสั่งขาย : ใช้ยอดจาก web app เท่านั้น ต่อไม่ได้ต้องไม่เปิดรายงาน
+        // เพราะ local DB มีใบส่งของไม่ครบ รวมยอดเองจะขาด
+        private async void btPrintSaleOrder_Click(object sender, EventArgs e)
+        {
+            if (dtFromDO.Value.Date > dtToDO.Value.Date)
+            {
+                MessageBox.Show("วันที่เริ่มต้นต้องไม่มากกว่าวันที่สิ้นสุด", "แจ้งเตือน",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // จำค่าที่ใช้ค้นไว้ ผู้ใช้อาจเปลี่ยนวันที่ระหว่างรอเว็บ
+            string dateFrom = dtFromDO.Text, dateTo = dtToDO.Text;
+            btPrintSaleOrder.Enabled = false;
+            try
+            {
+                List<SaleOrderReportItem> items;
+                try
+                {
+                    items = await SaleOrderReportApi.FetchAsync(
+                        dl, dtFromDO.Value, dtToDO.Value, tbDOCutomerId.Text,
+                        SaleOrderReportData.SaleNoFromChoice(sbDOSaleNo.Text));
+                }
+                catch (Exception ex)
+                {
+                    if (!Visible)
+                        return;
+                    string reason = ex is System.Threading.Tasks.TaskCanceledException ? "หมดเวลาเชื่อมต่อ (เกิน 30 วินาที)"
+                        : ex is System.Net.Http.HttpRequestException ? "เชื่อมต่อเว็บไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต"
+                        : ex.Message;
+                    MessageBox.Show("ไม่สามารถดึงยอดใบสั่งขายจากเว็บได้ จึงไม่เปิดรายงาน\r\n\r\n" + reason, "แจ้งเตือน",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // ผู้ใช้ออกจากหน้ารายงานไปแล้วระหว่างรอเว็บ : ไม่เปิดหน้าต่างทับหน้าชั่ง
+                if (!Visible)
+                    return;
+
+                if (items.Count == 0)
+                {
+                    MessageBox.Show("ไม่พบใบสั่งขายในช่วงวันที่นี้", "แจ้งเตือน",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+
+                WeightTempReport.DateFrom = dateFrom;
+                WeightTempReport.DateTo = dateTo;
+                var rds = new Microsoft.Reporting.WinForms.ReportDataSource("SaleOrderDataSet", SaleOrderReportData.ToTable(items));
+                using (var fp = new FPrintSaleOrder(rds))
+                    fp.ShowDialog();
+            }
+            finally
+            {
+                btPrintSaleOrder.Enabled = true;
+            }
+        }
+
         private void cbbDOCutomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbDOCutomerName);
             try
             {
                 tbDOCutomerId.Text = cbbDOCutomerName.Text.Substring(0, cbbDOCutomerName.Text.IndexOf(" : "));
@@ -1842,8 +1888,48 @@ namespace SerialPortListener
 
         private void cbbDOCutomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbDOCutomerName, listOriginalDOReport, listNewDOReport);
+            SearchCombo.Filter(cbbDOCutomerName, listOriginalDOReport);
         }
+
+        private bool saleNoFillTried;
+
+        // อ่านใหม่ทุกครั้งที่เข้าช่อง เพราะระหว่างวันมีใบส่งของเพิ่ม
+        private async void sbDOSaleNo_Enter(object sender, EventArgs e)
+        {
+            loadSaleOrderChoices();
+            if (saleNoFillTried)
+                return;
+
+            // ครั้งแรกที่เข้าช่องหลังเปิดโปรแกรม : เติมเลขให้ใบเก่าที่ยังไม่มี
+            saleNoFillTried = true;
+            try
+            {
+                if (await SaleOrderLocal.FillFromWebAsync() == 0 || IsDisposed)
+                    return;
+                loadSaleOrderChoices();
+            }
+            catch (Exception ex)
+            {
+                // ต่อเว็บไม่ได้ : ใช้รายการเท่าที่มี เข้าช่องครั้งหน้าลองใหม่
+                saleNoFillTried = false;
+                System.Diagnostics.Trace.TraceWarning("sbDOSaleNo_Enter: " + ex.Message);
+            }
+        }
+
+        // ใบสั่งขายทั้งหมดจากใบส่งของที่เก็บในเครื่อง ใบใหม่อยู่บน
+        private void loadSaleOrderChoices()
+        {
+            try
+            {
+                sbDOSaleNo.SetChoices(SaleOrderLocal.LoadChoices(dl));
+            }
+            catch (Exception ex)
+            {
+                // ไม่มีรายการให้เลือกก็ยังพิมพ์เลขเองได้
+                System.Diagnostics.Trace.TraceWarning("loadSaleOrderChoices: " + ex.Message);
+            }
+        }
+
         // หัวกระดาษรายงาน - ย้ายมาจาก MainForm
         private void cbbMainComp_SelectedIndexChanged(object sender, EventArgs e)
         {

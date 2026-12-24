@@ -266,6 +266,9 @@
             this.dtToDO = new System.Windows.Forms.DateTimePicker();
             this.dtFromDO = new System.Windows.Forms.DateTimePicker();
             this.btPrintDO = new System.Windows.Forms.Button();
+            this.lbDOSaleNo = new System.Windows.Forms.Label();
+            this.sbDOSaleNo = new SerialPortListener.SuggestBox();
+            this.btPrintSaleOrder = new System.Windows.Forms.Button();
             this.lblMainComp = new System.Windows.Forms.Label();
             this.cbbMainComp = new System.Windows.Forms.ComboBox();
             this.weightTableAdapter = new SerialPortListener.truckDataSetTableAdapters.weightTableAdapter();
@@ -2710,6 +2713,9 @@
             this.tabPage17.Controls.Add(this.dtToDO);
             this.tabPage17.Controls.Add(this.dtFromDO);
             this.tabPage17.Controls.Add(this.btPrintDO);
+            this.tabPage17.Controls.Add(this.lbDOSaleNo);
+            this.tabPage17.Controls.Add(this.sbDOSaleNo);
+            this.tabPage17.Controls.Add(this.btPrintSaleOrder);
             this.tabPage17.Location = new System.Drawing.Point(4, 26);
             this.tabPage17.Name = "tabPage17";
             this.tabPage17.Padding = new System.Windows.Forms.Padding(3);
@@ -2802,14 +2808,48 @@
             this.btPrintDO.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btPrintDO.Image = global::SerialPortListener.Properties.Resources.print_32px;
             this.btPrintDO.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
-            this.btPrintDO.Location = new System.Drawing.Point(337, 219);
+            this.btPrintDO.Location = new System.Drawing.Point(178, 219);
             this.btPrintDO.Name = "btPrintDO";
-            this.btPrintDO.Size = new System.Drawing.Size(75, 36);
+            this.btPrintDO.Size = new System.Drawing.Size(190, 36);
             this.btPrintDO.TabIndex = 25;
-            this.btPrintDO.Text = "พิมพ์";
+            this.btPrintDO.Text = "พิมพ์ใบส่งของ";
             this.btPrintDO.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
             this.btPrintDO.UseVisualStyleBackColor = true;
             this.btPrintDO.Click += new System.EventHandler(this.btPrintDO_Click);
+            // 
+            // lbDOSaleNo
+            // 
+            this.lbDOSaleNo.AutoSize = true;
+            this.lbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.lbDOSaleNo.Location = new System.Drawing.Point(131, 149);
+            this.lbDOSaleNo.Name = "lbDOSaleNo";
+            this.lbDOSaleNo.Size = new System.Drawing.Size(76, 21);
+            this.lbDOSaleNo.TabIndex = 30;
+            this.lbDOSaleNo.Text = "ใบสั่งขาย:";
+            // 
+            // sbDOSaleNo
+            // 
+            this.sbDOSaleNo.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.sbDOSaleNo.Location = new System.Drawing.Point(218, 146);
+            this.sbDOSaleNo.Name = "sbDOSaleNo";
+            this.sbDOSaleNo.Size = new System.Drawing.Size(346, 29);
+            this.sbDOSaleNo.TabIndex = 31;
+            this.sbDOSaleNo.Enter += new System.EventHandler(this.sbDOSaleNo_Enter);
+            // 
+            // btPrintSaleOrder
+            // 
+            this.btPrintSaleOrder.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btPrintSaleOrder.Font = new System.Drawing.Font("Century Gothic", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btPrintSaleOrder.Image = global::SerialPortListener.Properties.Resources.print_32px;
+            this.btPrintSaleOrder.ImageAlign = System.Drawing.ContentAlignment.MiddleLeft;
+            this.btPrintSaleOrder.Location = new System.Drawing.Point(386, 219);
+            this.btPrintSaleOrder.Name = "btPrintSaleOrder";
+            this.btPrintSaleOrder.Size = new System.Drawing.Size(190, 36);
+            this.btPrintSaleOrder.TabIndex = 32;
+            this.btPrintSaleOrder.Text = "พิมพ์ตามใบสั่งขาย";
+            this.btPrintSaleOrder.TextAlign = System.Drawing.ContentAlignment.MiddleRight;
+            this.btPrintSaleOrder.UseVisualStyleBackColor = true;
+            this.btPrintSaleOrder.Click += new System.EventHandler(this.btPrintSaleOrder_Click);
             // 
             // lblMainComp
             // 
@@ -3130,6 +3170,9 @@
         private System.Windows.Forms.DateTimePicker dtToDO;
         private System.Windows.Forms.DateTimePicker dtFromDO;
         private System.Windows.Forms.Button btPrintDO;
+        private System.Windows.Forms.Label lbDOSaleNo;
+        private SerialPortListener.SuggestBox sbDOSaleNo;
+        private System.Windows.Forms.Button btPrintSaleOrder;
         private System.Windows.Forms.Label lblMainComp;
         private System.Windows.Forms.ComboBox cbbMainComp;
     }

@@ -73,7 +73,6 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerNameSetting = new List<string>();
         // save new keywords
-        List<string> listNewCustomerNameSetting = new List<string>();
 
         private static ucSetting Instance
         {
@@ -98,7 +97,6 @@ namespace SerialPortListener
         
             // ส่วนตั้งค่าที่ย้ายมาจาก ucBackup / ucHelp
             LoadBackupConfig();
-            InitAutoBackupTimer();
             LoadReportTemplateSetting();
             LoadBillHeaderSetting();
 
@@ -1225,49 +1223,14 @@ namespace SerialPortListener
 
         private void cbbCustomerSiteName_TextUpdate(object sender, EventArgs e)
         {
-             setSearchAnywhereToCombobox(cbbCustomerSiteName, listOriginalCustomerNameSetting, listNewCustomerNameSetting);
+             SearchCombo.Filter(cbbCustomerSiteName, listOriginalCustomerNameSetting);
         }
 
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
-        {
-            //clear combobox
-            cb.Items.Clear();
-            //clear listNew
-            listNew.Clear();
 
-            try {
-                foreach (var item in listOriginal)
-                {
-                    // call ToLower() .. not case sensitive
-                    if (item.ToLower().Contains(cb.Text))
-                    {
-                        //add to ListNew
-                        listNew.Add(item);
-                    }
-                }
-
-                if (listNew.Count > 0)
-                {
-                    cb.Items.AddRange(listNew.ToArray());
-                    cb.SelectionStart = cb.Text.Length;
-                    Cursor = Cursors.Default;
-                    // Automatically pop up drop-down
-                    cb.DroppedDown = true;
-                }
-                else
-                {
-                    cb.Items.AddRange(listOriginal.ToArray());
-                    cb.DroppedDown = false;
-                }
-            }
-            catch (Exception) { 
-            
-            }
-
-        }
 
         private void cbbCustomerSiteName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerSiteName);
             try {
                 tbCustomerSiteId.Text = cbbCustomerSiteName.Text.Substring(0, cbbCustomerSiteName.Text.IndexOf(" : "));
 
@@ -1649,23 +1612,6 @@ namespace SerialPortListener
         /* end clearThreeTextbox */
 
         // ---- ย้ายมาจาก ucBackup และ ucHelp : ส่วนตั้งค่าทั้งหมดมารวมที่แท็บ Setting ----
-        private const string DefaultPgDumpPath = @"C:\Program Files\PostgreSQL\9.5\bin\pg_dump.exe";
-        private const string DefaultBackupDir = @"D:\backupSqlNew";
-        // ตารางเวลา backup อัตโนมัติ: ทุก 2 ชั่วโมง เริ่ม/สิ้นสุดตามค่าที่ผู้มีสิทธิ์ isPermissionAddSetting ตั้งไว้ (ค่า default 09:00 - 17:00)
-        private const int DefaultAutoBackupStartHour = 9;
-        private const int DefaultAutoBackupEndHour = 17;
-        // เทียบกับ processs_delivery_order() ใน AU_weight_to_local.py
-        // ตั้งค่าตรงกับ backupSql_m.bat ใน C:\Users\Userpc\Documents\backupSqlNew\script\ แต่รันผ่าน pg_dump.exe โดยตรงจาก C# แทนการเรียก .bat
-        // พารามิเตอร์การเชื่อมต่อ (host/port/database/user/password) อ่านจาก ODBC DSN "PostgreSQLS" เดียวกับที่ Datalayer ใช้ แทนการฝังค่าตายตัว
-        private const string OdbcDsnName = "PostgreSQLS";
-        // Program Files (ที่ติดตั้งโปรแกรม) เขียนไฟล์ไม่ได้ถ้าไม่ใช่ admin จึงเก็บ config/log ไว้ใน AppData ของผู้ใช้แทน
-        // AppDataDir is per-build (see Utils.AppDataDir) so Blue and Pink never share the same config file.
-        private static readonly string AppDataDir = Utils.AppDataDir;
-        private static readonly string BackupConfigPath =
-            System.IO.Path.Combine(AppDataDir, "configs_backup.txt");
-        private System.Windows.Forms.Timer autoBackupTimer;
-        private string lastAutoBackupKey = "";
-
         // เฉพาะ user ที่มีสิทธิ์ add_setting เท่านั้นที่แก้ไข/บันทึกการตั้งค่า backup ได้ user อื่นดูได้อย่างเดียว
         private void ApplyBackupConfigPermission()
         {
@@ -1680,58 +1626,33 @@ namespace SerialPortListener
             dtpAutoBackupStart.Enabled = canEdit;
             dtpAutoBackupEnd.Enabled = canEdit;
         }
-        // โหลดค่า PgDumpPath / BackupDir / AutoBackupEnabled จาก configs_backup.txt (key=value ต่อบรรทัด) ถ้าไม่มีไฟล์ใช้ค่า default
         private void LoadBackupConfig()
         {
-            string pgDumpPath = DefaultPgDumpPath;
-            string backupDir = DefaultBackupDir;
-            bool autoBackupEnabled = true;
-            int startHour = DefaultAutoBackupStartHour;
-            int endHour = DefaultAutoBackupEndHour;
-
-            if (System.IO.File.Exists(BackupConfigPath))
-            {
-                foreach (string line in System.IO.File.ReadAllLines(BackupConfigPath))
-                {
-                    int idx = line.IndexOf('=');
-                    if (idx <= 0)
-                        continue;
-
-                    string key = line.Substring(0, idx).Trim();
-                    string value = line.Substring(idx + 1).Trim();
-
-                    if (key == "PgDumpPath")
-                        pgDumpPath = value;
-                    else if (key == "BackupDir")
-                        backupDir = value;
-                    else if (key == "AutoBackupEnabled")
-                        bool.TryParse(value, out autoBackupEnabled);
-                    else if (key == "AutoBackupStartHour")
-                        int.TryParse(value, out startHour);
-                    else if (key == "AutoBackupEndHour")
-                        int.TryParse(value, out endHour);
-                }
-            }
-
-            tbPgDumpPath.Text = pgDumpPath;
-            tbBackupDir.Text = backupDir;
-            chkAutoBackup.Checked = autoBackupEnabled;
-            dtpAutoBackupStart.Value = DateTime.Today.AddHours(Clamp(startHour, 0, 23));
-            dtpAutoBackupEnd.Value = DateTime.Today.AddHours(Clamp(endHour, 0, 23));
+            BackupConfig config = BackupConfig.Load();
+            tbPgDumpPath.Text = config.PgDumpPath;
+            tbBackupDir.Text = config.BackupDir;
+            chkAutoBackup.Checked = config.Enabled;
+            dtpAutoBackupStart.Value = DateTime.Today.AddHours(config.StartHour);
+            dtpAutoBackupEnd.Value = DateTime.Today.AddHours(config.EndHour);
         }
-        private void SaveBackupConfig()
+        private BackupConfig BackupConfigOnScreen()
         {
-            string[] lines =
+            return new BackupConfig
             {
-                "PgDumpPath=" + tbPgDumpPath.Text.Trim(),
-                "BackupDir=" + tbBackupDir.Text.Trim(),
-                "AutoBackupEnabled=" + chkAutoBackup.Checked,
-                "AutoBackupStartHour=" + dtpAutoBackupStart.Value.Hour,
-                "AutoBackupEndHour=" + dtpAutoBackupEnd.Value.Hour,
+                PgDumpPath = tbPgDumpPath.Text.Trim(),
+                BackupDir = tbBackupDir.Text.Trim(),
+                Enabled = chkAutoBackup.Checked,
+                StartHour = dtpAutoBackupStart.Value.Hour,
+                EndHour = dtpAutoBackupEnd.Value.Hour,
             };
-            if (!System.IO.Directory.Exists(AppDataDir))
-                System.IO.Directory.CreateDirectory(AppDataDir);
-            System.IO.File.WriteAllLines(BackupConfigPath, lines);
+        }
+        private void ShowLastBackup()
+        {
+            BackupStatus status = BackupStatus.Load();
+            if (status.LastError != null)
+                lbLastAutoBackup.Text = $"{status.LastError:yyyy-MM-dd HH:mm:ss} ไม่สำเร็จ";
+            else if (status.LastSuccess != null)
+                lbLastAutoBackup.Text = $"{status.LastSuccess:yyyy-MM-dd HH:mm:ss} สำเร็จ";
         }
         private void btnBrowsePgDump_Click(object sender, EventArgs e)
         {
@@ -1779,7 +1700,7 @@ namespace SerialPortListener
 
             try
             {
-                SaveBackupConfig();
+                BackupConfigOnScreen().Save();
 
                 // ปุ่มเดียวเก็บให้ครบทั้งแท็บ: แบบใบชั่งและหัวกระดาษบิลบันทึกต่อจาก Backup
                 string savedTemplate = SaveReportTemplateSetting();
@@ -1802,234 +1723,35 @@ namespace SerialPortListener
                 MessageBox.Show("บันทึกการตั้งค่าไม่สำเร็จ: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
-        private IEnumerable<int> GetAutoBackupHours()
-        {
-            int startHour = dtpAutoBackupStart.Value.Hour;
-            int endHour = dtpAutoBackupEnd.Value.Hour;
-            for (int hour = startHour; hour <= endHour; hour += 2)
-                yield return hour;
-        }
-        private void InitAutoBackupTimer()
-        {
-            autoBackupTimer = new System.Windows.Forms.Timer { Interval = 60000 };
-            autoBackupTimer.Tick += AutoBackupTimer_Tick;
-            autoBackupTimer.Start();
-
-            this.Disposed += (s, e) =>
-            {
-                autoBackupTimer.Stop();
-                autoBackupTimer.Dispose();
-            };
-        }
-        private async void AutoBackupTimer_Tick(object sender, EventArgs e)
-        {
-            if (!chkAutoBackup.Checked)
-                return;
-
-            DateTime now = DateTime.Now;
-            if (now.Minute != 0 || !GetAutoBackupHours().Contains(now.Hour))
-                return;
-
-            string key = now.ToString("yyyyMMdd_HH");
-            if (key == lastAutoBackupKey)
-                return;
-            lastAutoBackupKey = key;
-
-            if (!btnBackup.Enabled)
-                return; // มีการ backup ทำงานอยู่แล้ว (ผู้ใช้กดเอง หรือรอบก่อนหน้ายังไม่เสร็จ)
-
-            await DoBackupAsync(isAuto: true);
-        }
         private async void btnBackup_Click(object sender, EventArgs e)
         {
-            await DoBackupAsync(isAuto: false);
+            await DoBackupAsync();
         }
-        // ใช้ร่วมกันทั้งกดปุ่ม backup เองและ auto backup ตามตารางเวลา
-        // isAuto = true จะทำงานเบื้องหลังทั้งหมด ไม่เปิดหน้าต่างและไม่เด้ง MessageBox ให้เห็น (log ลงไฟล์แทน)
-        private async Task DoBackupAsync(bool isAuto)
+        public bool IsBackingUp { get { return !btnBackup.Enabled; } }
+
+        private async Task DoBackupAsync()
         {
             btnBackup.Enabled = false;
-
-            frmDownloadProgress progress = null;
-            Action<string> log;
-            if (isAuto)
-            {
-                log = LogToFile;
-            }
-            else
-            {
-                progress = new frmDownloadProgress();
-                progress.Show(FindForm());
-                log = progress.Log;
-            }
-
+            var progress = new frmDownloadProgress();
+            progress.Show(FindForm());
             try
             {
-                string pgDumpPath = tbPgDumpPath.Text.Trim();
-                string backupDir = tbBackupDir.Text.Trim();
-
-                if (string.IsNullOrEmpty(pgDumpPath) || !System.IO.File.Exists(pgDumpPath))
-                {
-                    log($"ไม่พบไฟล์ {pgDumpPath}");
-                    if (!isAuto)
-                        MessageBox.Show($"ไม่พบไฟล์ {pgDumpPath}", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                if (string.IsNullOrEmpty(backupDir))
-                {
-                    log("กรุณาระบุ Backup Folder");
-                    if (!isAuto)
-                        MessageBox.Show("กรุณาระบุ Backup Folder", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                PgDsnInfo dsn = GetPgDsnInfo(OdbcDsnName);
-                if (dsn == null || string.IsNullOrEmpty(dsn.Host) || string.IsNullOrEmpty(dsn.Database))
-                {
-                    log($"ไม่พบการตั้งค่า ODBC DSN \"{OdbcDsnName}\"");
-                    if (!isAuto)
-                        MessageBox.Show($"ไม่พบการตั้งค่า ODBC DSN \"{OdbcDsnName}\"", "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-
-                if (!System.IO.Directory.Exists(backupDir))
-                    System.IO.Directory.CreateDirectory(backupDir);
-
-                string dateTime = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                string backupFile = System.IO.Path.Combine(backupDir, $"{dsn.Database}_{dateTime}.backup");
-
-                log("===========================================");
-                log(isAuto ? "Auto Backup" : "Manual Backup");
-                log($"Backup Database : {dsn.Database}");
-                log($"Output File     : {backupFile}");
-                log("===========================================");
-
-                int exitCode = await RunPgDumpAsync(pgDumpPath, dsn, backupFile, log);
-
-                if (exitCode == 0)
-                {
-                    log("===== Backup Success =====");
-                    log(backupFile);
-                    lbLastAutoBackup.Text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ({(isAuto ? "อัตโนมัติ" : "manual")}) สำเร็จ";
-                    if (!isAuto)
-                        MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + backupFile, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                else
-                {
-                    log($"XXXXX Backup Failed (exit code {exitCode}) XXXXX");
-                    lbLastAutoBackup.Text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ({(isAuto ? "อัตโนมัติ" : "manual")}) ไม่สำเร็จ";
-                    if (!isAuto)
-                        MessageBox.Show($"สำรองข้อมูลไม่สำเร็จ (exit code {exitCode})", "Backup", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
+                string file = await BackupJob.RunAsync(BackupConfigOnScreen(), progress.Log);
+                progress.Log("===== Backup Success =====");
+                MessageBox.Show("สำรองข้อมูลสำเร็จ\r\n" + file, "Backup", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
             {
-                log("Error: " + ex.Message);
-                lbLastAutoBackup.Text = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} ({(isAuto ? "อัตโนมัติ" : "manual")}) เกิดข้อผิดพลาด";
-                if (!isAuto)
-                    MessageBox.Show("เกิดข้อผิดพลาด: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                progress.Log("Error: " + ex.Message);
+                MessageBox.Show("สำรองข้อมูลไม่สำเร็จ: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                if (progress != null)
-                {
-                    progress.AllowClose();
-                    progress.Close();
-                }
+                progress.AllowClose();
+                progress.Close();
                 btnBackup.Enabled = true;
+                ShowLastBackup();
             }
-        }
-        // เทียบกับคำสั่ง pg_dump ใน backupSql_m.bat: -h -p -U -F c -b -v -f <file> <database>
-        private Task<int> RunPgDumpAsync(string pgDumpPath, PgDsnInfo dsn, string backupFile, Action<string> log)
-        {
-            var tcs = new TaskCompletionSource<int>();
-
-            string port = string.IsNullOrEmpty(dsn.Port) ? "5432" : dsn.Port;
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = pgDumpPath,
-                Arguments = $"-h {dsn.Host} -p {port} -U {dsn.Username} -F c -b -v -f \"{backupFile}\" {dsn.Database}",
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-            };
-            psi.EnvironmentVariables["PGPASSWORD"] = dsn.Password ?? "";
-
-            var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
-
-            process.OutputDataReceived += (s, ev) =>
-            {
-                if (!string.IsNullOrEmpty(ev.Data))
-                    log(ev.Data);
-            };
-            process.ErrorDataReceived += (s, ev) =>
-            {
-                if (!string.IsNullOrEmpty(ev.Data))
-                    log(ev.Data);
-            };
-            process.Exited += (s, ev) =>
-            {
-                tcs.TrySetResult(process.ExitCode);
-                process.Dispose();
-            };
-
-            process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
-
-            return tcs.Task;
-        }
-        private static PgDsnInfo GetPgDsnInfo(string dsnName)
-        {
-            string[] roots =
-            {
-                $@"SOFTWARE\ODBC\ODBC.INI\{dsnName}",
-                $@"SOFTWARE\WOW6432Node\ODBC\ODBC.INI\{dsnName}",
-            };
-
-            foreach (var hive in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
-            {
-                foreach (var subKey in roots)
-                {
-                    using (var key = hive.OpenSubKey(subKey))
-                    {
-                        if (key == null)
-                            continue;
-
-                        return new PgDsnInfo
-                        {
-                            Host = key.GetValue("Servername")?.ToString(),
-                            Port = key.GetValue("Port")?.ToString(),
-                            Database = key.GetValue("Database")?.ToString(),
-                            Username = key.GetValue("Username")?.ToString() ?? key.GetValue("UID")?.ToString(),
-                            Password = key.GetValue("Password")?.ToString(),
-                        };
-                    }
-                }
-            }
-
-            return null;
-        }
-        // auto backup ไม่มีหน้าต่างให้เห็น เขียน log ลงไฟล์แทนไว้ตรวจสอบย้อนหลัง
-        private static void LogToFile(string message)
-        {
-            try
-            {
-                if (!System.IO.Directory.Exists(AppDataDir))
-                    System.IO.Directory.CreateDirectory(AppDataDir);
-                System.IO.File.AppendAllText(AutoBackupLogPath, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}\r\n");
-            }
-            catch (Exception)
-            {
-                // ไม่ทำให้ auto backup ล้มเหลวเพียงเพราะเขียน log ไม่ได้
-            }
-        }
-        private static int Clamp(int value, int min, int max)
-        {
-            return value < min ? min : (value > max ? max : value);
         }
 
         // เติมรายการแบบใบชั่งลงคอมโบ แล้วเลือกค่าที่บันทึกไว้ใน config_reportmain.txt
@@ -2077,20 +1799,11 @@ namespace SerialPortListener
         {
             base.OnVisibleChanged(e);
             if (Visible)
+            {
                 ApplyBackupConfigPermission();
+                ShowLastBackup();
+            }
         }
-        private static readonly string AutoBackupLogPath =
-            System.IO.Path.Combine(AppDataDir, "backup_auto.log");
-
-        private class PgDsnInfo
-        {
-            public string Host;
-            public string Port;
-            public string Database;
-            public string Username;
-            public string Password;
-        }
-
         private void cboReportTemplate_SelectedIndexChanged(object sender, EventArgs e)
         {
 

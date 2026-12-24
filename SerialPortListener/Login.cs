@@ -119,8 +119,15 @@ namespace SerialPortListener
                     Globals.Password = rPassword;
                     Globals.Permission = rPermission;
                     Globals.UserId = rUserId;
-                    MainForm mf = new MainForm(rUsername, rFirstname);
-                    mf.ShowDialog();
+                    try
+                    {
+                        MainForm mf = new MainForm(rUsername, rFirstname);
+                        mf.ShowDialog();
+                    }
+                    finally
+                    {
+                        Close(); // หน้านี้แค่ซ่อนอยู่ ไม่ปิดด้วย = โปรแกรมค้างเบื้องหลัง
+                    }
                 }
                 else {
                     MessageBox.Show("username หรือ password ไม่ถูกต้อง", "", MessageBoxButtons.OK, MessageBoxIcon.Error);

@@ -50,7 +50,6 @@ namespace SerialPortListener
         // Bind default keywords
         List<string> listOriginalCustomerName = new List<string>();
         // save new keywords
-        List<string> listNewCustomerName = new List<string>();
 
         List<string> listCusDO = new List<string>();
 
@@ -174,6 +173,10 @@ namespace SerialPortListener
             public string status { get; set; }
             // "cash" = เงินสด, "credit-day" = เงินเชื่อ
             public string creditType { get; set; }
+            // ใบสั่งขาย : saleItemId = id ของแถวหิน (ใบเดียวมีหินชนิดเดียวกันได้หลายแถว) k2m แก้ค่าไม่ได้หลังออกใบส่งของ
+            public string saleNo { get; set; }
+            public string saleItemId { get; set; }
+            public object saleQty { get; set; }
         }
 
         public class WeightDelivery
@@ -213,6 +216,12 @@ namespace SerialPortListener
             ucBackup.CheckUpdateRequested += BtnCheckUpdate_Click;
 
             this.Load += async (s, e) => await CheckForUpdateAsync(silent: true);
+            this.Shown += (s, e) =>
+            {
+                string warning = BackupAgent.Warning();
+                if (warning != null)
+                    MessageBox.Show(this, warning, "แจ้งเตือน", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            };
 
             // _spManager.StartListening();
         }
@@ -383,8 +392,9 @@ namespace SerialPortListener
         {
             lbCompanyCode.Text = Company.Code;
             /* autoComplete ผู้ตัก */
-            autoCompleteSettingCompany(tbScoopId, "รหัสผู้ตัก", "base_scoop");
-            autoCompleteSettingCompany(tbScoopName, "ชื่อผู้ตัก", "base_scoop");
+            fillScoopChoices();
+            SearchCombo.Attach(tbScoopId, () => scoopChoices, pickScoop);
+            SearchCombo.Attach(tbScoopName, () => scoopChoices, pickScoop);
 
             /* autoComplete ผู้ชั่ง */
             autoCompleteSetting(tbScaleId, "username", "users");
@@ -1154,6 +1164,13 @@ namespace SerialPortListener
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
+            // ปิดหน้านี้ = จบโปรแกรม : งานที่ค้างต้องเสร็จก่อน ไม่งั้นยอดบนเว็บกับในเครื่องไม่ตรงกัน
+            if (e.CloseReason != CloseReason.WindowsShutDown && (blockWhileSaving() || blockWhileBackingUp()))
+            {
+                e.Cancel = true;
+                return;
+            }
+
             WeightMirrorSync.Stop();
             if (_weightStableTimer != null)
                 _weightStableTimer.Dispose();
@@ -1745,7 +1762,10 @@ namespace SerialPortListener
 
             //sql get weight id
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT เลขที่เอกสาร FROM weight WHERE เลขที่เอกสาร = '" + tbDocNum.Text + "' AND วันที่ BETWEEN '" + startDate + "' AND '" + endDate + "' ";
+            pgCommand.CommandText = "SELECT เลขที่เอกสาร FROM weight WHERE เลขที่เอกสาร = ? AND วันที่ BETWEEN ? AND ? ";
+            pgCommand.Parameters.AddWithValue("", tbDocNum.Text);
+            pgCommand.Parameters.AddWithValue("", startDate ?? "");
+            pgCommand.Parameters.AddWithValue("", endDate ?? "");
             try
             {
                 dl.connect();
@@ -1850,9 +1870,14 @@ namespace SerialPortListener
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
             StringBuilder sql = new StringBuilder();
             sql.Append("select count(weight_id) as count_id from weight_delivery where ");
-            sql.Append("do_doc_no = '" + tbDoDocNo.Text + "' and carry_type_name = '" + carryType + "' and is_cancel = false ");
+            sql.Append("do_doc_no = ? and carry_type_name = ? and is_cancel = false ");
+            pgCommand.Parameters.AddWithValue("", tbDoDocNo.Text);
+            pgCommand.Parameters.AddWithValue("", carryType ?? "");
             if (tbId.Text != "")
-                sql.Append(" and weight_id != '" + tbId.Text + "' ");
+            {
+                sql.Append(" and weight_id != ? ");
+                pgCommand.Parameters.AddWithValue("", tbId.Text);
+            }
 
             pgCommand.CommandText = sql.ToString();
             //MessageBox.Show("pgCommand.CommandText = " + pgCommand.CommandText );
@@ -1942,6 +1967,7 @@ namespace SerialPortListener
 
         private async Task saveCore()
         {
+            finishCarLookup();
             try
             {
                 if (!checkHistoricalDateConstraint())
@@ -2035,6 +2061,7 @@ namespace SerialPortListener
 
         private async Task<bool> autoSaveCore()
         {
+            finishCarLookup();
             if (!checkHistoricalDateConstraint())
             {
                 return false;
@@ -2355,6 +2382,7 @@ namespace SerialPortListener
         private void saveActionOnly()
         {
             Boolean isSuccess = false;
+            SqlParams p = new SqlParams();
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
 
@@ -2363,15 +2391,16 @@ namespace SerialPortListener
             sql.Append(" do_id, do_doc_no,");
             sql.Append(" oil_content, site_id, stone_type_id, mill_id, car_team_id, is_s, stone_desc)");
 
-            sql.Append("VALUES ('" + dtDate.Value.ToString("yyyy-MM-dd") + "','" + tbDocNum.Text + "','" + tbCarLicense.Text.TrimEnd() + "','" + tbCarCity.Text + "','" + tbDriverName.Text + "','" + tbCustomerName.Text + "','" + kgToTon(tbWeightIn));
-            sql.Append("','" + kgToTon(tbWeightOut) + "','" + kgToTon(tbWeightTotal) + "','" + tbRefNum.Text + "','" + cbbMill.Text + "','" + cbbStoneType.Text + "','" + getPayRadioValue() + "','" + tbScaleId.Text);
-            sql.Append("','" + tbScoopId.Text + "','" + numberFormat(tbPricePerTon.Text, 1) + "','" + numberFormat(tbAmount.Text, 1) + "','" + tbShipCost.Text + "','" + dtWeightInDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightInTime.Text + "','" + dtWeightOutDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightOutTime.Text);
-            sql.Append("','" + tbCustomerId.Text + "','" + tbScaleName.Text + "','" + tbScoopName.Text + "','" + numberFormat(tbVat.Text, 1) + "','" + tbApproveId.Text + "','" + tbApproveName.Text + "','" + numberFormat(tbQ.Text, 1) + "','" + getVatRadioValue() + "','" + numberFormat(tbAmountVat.Text, 1));
-            sql.Append("','" + cbbStoneColor.Text + "','" + cbbSite.Text + "','" + cbbCarTeam.Text + "','" + getCleanRadioValue() + "','" + cbbTransport.Text + "','" + tbNote.Text + "','" + findcarryTypeByTransport() + "', (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) , (SELECT code FROM base_weight_station WHERE base_weight_station_id = 1 )");
-            sql.Append(" , " + CheckText(tbDoId.Text) + " ,'" + tbDoDocNo.Text + "'");
-            sql.Append(" , '" + numberFormat(tbOilContent.Text, 1) + "','" + getComboboxId(cbbSite) + "','" + getComboboxId(cbbStoneType) + "','" + getComboboxId(cbbMill) + "','" + getComboboxId(cbbCarTeam) + "','" + cbS.Checked + "','" + tbStoneDesc.Text + "' )");
+            sql.Append("VALUES (" + p.Add(dtDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(tbDocNum.Text) + "," + p.Add(tbCarLicense.Text.TrimEnd()) + "," + p.Add(tbCarCity.Text) + "," + p.Add(tbDriverName.Text) + "," + p.Add(tbCustomerName.Text) + "," + p.Add(kgToTon(tbWeightIn)));
+            sql.Append("," + p.Add(kgToTon(tbWeightOut)) + "," + p.Add(kgToTon(tbWeightTotal)) + "," + p.Add(tbRefNum.Text) + "," + p.Add(cbbMill.Text) + "," + p.Add(cbbStoneType.Text) + "," + p.Add(getPayRadioValue()) + "," + p.Add(tbScaleId.Text));
+            sql.Append("," + p.Add(tbScoopId.Text) + "," + p.Add(numberFormat(tbPricePerTon.Text, 1)) + "," + p.Add(numberFormat(tbAmount.Text, 1)) + "," + p.Add(tbShipCost.Text) + "," + p.Add(dtWeightInDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightInTime.Text) + "," + p.Add(dtWeightOutDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightOutTime.Text));
+            sql.Append("," + p.Add(tbCustomerId.Text) + "," + p.Add(tbScaleName.Text) + "," + p.Add(tbScoopName.Text) + "," + p.Add(numberFormat(tbVat.Text, 1)) + "," + p.Add(tbApproveId.Text) + "," + p.Add(tbApproveName.Text) + "," + p.Add(numberFormat(tbQ.Text, 1)) + "," + p.Add(getVatRadioValue()) + "," + p.Add(numberFormat(tbAmountVat.Text, 1)));
+            sql.Append("," + p.Add(cbbStoneColor.Text) + "," + p.Add(cbbSite.Text) + "," + p.Add(cbbCarTeam.Text) + "," + p.Add(getCleanRadioValue()) + "," + p.Add(cbbTransport.Text) + "," + p.Add(tbNote.Text) + "," + p.Add(findcarryTypeByTransport()) + ", (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) , (SELECT code FROM base_weight_station WHERE base_weight_station_id = 1 )");
+            sql.Append(" , " + p.AddOrNull(tbDoId.Text) + " ," + p.Add(tbDoDocNo.Text));
+            sql.Append(" , " + p.Add(numberFormat(tbOilContent.Text, 1)) + "," + p.Add(getComboboxId(cbbSite)) + "," + p.Add(getComboboxId(cbbStoneType)) + "," + p.Add(getComboboxId(cbbMill)) + "," + p.Add(getComboboxId(cbbCarTeam)) + "," + p.Add(cbS.Checked.ToString()) + "," + p.Add(tbStoneDesc.Text) + " )");
 
             pgCommand.CommandText = sql.ToString();
+            p.Bind(pgCommand);
 
             try
             {
@@ -2392,21 +2421,23 @@ namespace SerialPortListener
 
         private void updateActionOnly()
         {
+            SqlParams p = new SqlParams();
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
             StringBuilder sql = new StringBuilder();
-            sql.Append("UPDATE weight SET ทะเบียนรถ = '" + tbCarLicense.Text.TrimEnd() + "' , จังหวัด = '" + tbCarCity.Text + "' , คนขับ = '" + tbDriverName.Text + "', ลูกค้า = '" + tbCustomerName.Text + "' , น้ำหนักรถ = '" + kgToTon(tbWeightIn) + "' , น้ำหนักรวม = '" + kgToTon(tbWeightOut));
-            sql.Append("' , น้ำหนักสินค้า = '" + kgToTon(tbWeightTotal) + "' , เลขที่ใบตัก = '" + tbRefNum.Text + "' , โรงโม่ = '" + cbbMill.Text + "' , ชนิดหิน = '" + cbbStoneType.Text + "' , จ่ายเงิน = '" + getPayRadioValue() + "' , รหัสผู้ชั่ง = '" + tbScaleId.Text);
-            sql.Append("' , รหัสผู้ตัก = '" + tbScoopId.Text + "' , ราคาตัน = '" + numberFormat(tbPricePerTon.Text, 1) + "' , จำนวณเงิน = '" + numberFormat(tbAmount.Text, 1) + "' , ค่าขนส่ง = '" + tbShipCost.Text + "' , วันที่ชั่งเข้า = '" + dtWeightInDate.Value.ToString("yyyy-MM-dd") + "' , เวลาชั่งเข้า = '" + dtWeightInTime.Text);
-            sql.Append("' , วันที่ชั่งออก = '" + dtWeightOutDate.Value.ToString("yyyy-MM-dd") + "' , เวลาชั่งออก = '" + dtWeightOutTime.Text + "'  , รหัสลูกค้า = '" + tbCustomerId.Text + "'  , ชื่อผู้ชั่ง = '" + tbScaleName.Text + "' , ชื่อผู้ตัก = '" + tbScoopName.Text + "' , vat = '" + numberFormat(tbVat.Text, 1));
-            sql.Append("' , รหัสผู้อนุมัติจ่าย = '" + tbApproveId.Text + "' , ชื่อผู้อนุมัติจ่าย = '" + tbApproveName.Text + "' , คิว = '" + numberFormat(tbQ.Text, 1) + "' , ชนิดvat = '" + getVatRadioValue() + "' , จำนวนเงินสุทธิ = '" + numberFormat(tbAmountVat.Text, 1) + "' , ประเภทหิน = '" + cbbStoneColor.Text);
-            sql.Append("' , หน้างาน = '" + cbbSite.Text + "' , ทีม = '" + cbbCarTeam.Text + "' , ล้าง = '" + getCleanRadioValue() + "' , ขนส่ง = '" + cbbTransport.Text + "' , carry_type_name = '" + findcarryTypeByTransport() + "' , หมายเหตุ = '" + tbNote.Text + "' , oil_content = '" + numberFormat(tbOilContent.Text, 1));
-            sql.Append("' , site_id = '" + getComboboxSiteUpdate() + "' , stone_type_id = '" + getComboboxStoneTypeUpdate() + "' , mill_id = '" + getComboboxMillUpdate() + "', is_s = '" + cbS.Checked + "' , car_team_id = '" + getComboboxCarTeamUpdate());
-            sql.Append("' , do_id = " + CheckText(tbDoId.Text) + " , do_doc_no = '" + tbDoDocNo.Text + "'");
-            sql.Append(" , stone_desc = '" + tbStoneDesc.Text + "'");
-            sql.Append(" WHERE วันที่ = '" + dtDate.Value.ToString("yyyy-MM-dd") + "' AND weight_id = " + tbId.Text + " ; ");
+            sql.Append("UPDATE weight SET ทะเบียนรถ = " + p.Add(tbCarLicense.Text.TrimEnd()) + " , จังหวัด = " + p.Add(tbCarCity.Text) + " , คนขับ = " + p.Add(tbDriverName.Text) + ", ลูกค้า = " + p.Add(tbCustomerName.Text) + " , น้ำหนักรถ = " + p.Add(kgToTon(tbWeightIn)) + " , น้ำหนักรวม = " + p.Add(kgToTon(tbWeightOut)));
+            sql.Append(" , น้ำหนักสินค้า = " + p.Add(kgToTon(tbWeightTotal)) + " , เลขที่ใบตัก = " + p.Add(tbRefNum.Text) + " , โรงโม่ = " + p.Add(cbbMill.Text) + " , ชนิดหิน = " + p.Add(cbbStoneType.Text) + " , จ่ายเงิน = " + p.Add(getPayRadioValue()) + " , รหัสผู้ชั่ง = " + p.Add(tbScaleId.Text));
+            sql.Append(" , รหัสผู้ตัก = " + p.Add(tbScoopId.Text) + " , ราคาตัน = " + p.Add(numberFormat(tbPricePerTon.Text, 1)) + " , จำนวณเงิน = " + p.Add(numberFormat(tbAmount.Text, 1)) + " , ค่าขนส่ง = " + p.Add(tbShipCost.Text) + " , วันที่ชั่งเข้า = " + p.Add(dtWeightInDate.Value.ToString("yyyy-MM-dd")) + " , เวลาชั่งเข้า = " + p.Add(dtWeightInTime.Text));
+            sql.Append(" , วันที่ชั่งออก = " + p.Add(dtWeightOutDate.Value.ToString("yyyy-MM-dd")) + " , เวลาชั่งออก = " + p.Add(dtWeightOutTime.Text) + "  , รหัสลูกค้า = " + p.Add(tbCustomerId.Text) + "  , ชื่อผู้ชั่ง = " + p.Add(tbScaleName.Text) + " , ชื่อผู้ตัก = " + p.Add(tbScoopName.Text) + " , vat = " + p.Add(numberFormat(tbVat.Text, 1)));
+            sql.Append(" , รหัสผู้อนุมัติจ่าย = " + p.Add(tbApproveId.Text) + " , ชื่อผู้อนุมัติจ่าย = " + p.Add(tbApproveName.Text) + " , คิว = " + p.Add(numberFormat(tbQ.Text, 1)) + " , ชนิดvat = " + p.Add(getVatRadioValue()) + " , จำนวนเงินสุทธิ = " + p.Add(numberFormat(tbAmountVat.Text, 1)) + " , ประเภทหิน = " + p.Add(cbbStoneColor.Text));
+            sql.Append(" , หน้างาน = " + p.Add(cbbSite.Text) + " , ทีม = " + p.Add(cbbCarTeam.Text) + " , ล้าง = " + p.Add(getCleanRadioValue()) + " , ขนส่ง = " + p.Add(cbbTransport.Text) + " , carry_type_name = " + p.Add(findcarryTypeByTransport()) + " , หมายเหตุ = " + p.Add(tbNote.Text) + " , oil_content = " + p.Add(numberFormat(tbOilContent.Text, 1)));
+            sql.Append(" , site_id = " + p.Add(getComboboxSiteUpdate()) + " , stone_type_id = " + p.Add(getComboboxStoneTypeUpdate()) + " , mill_id = " + p.Add(getComboboxMillUpdate()) + ", is_s = " + p.Add(cbS.Checked.ToString()) + " , car_team_id = " + p.Add(getComboboxCarTeamUpdate()));
+            sql.Append(" , do_id = " + p.AddOrNull(tbDoId.Text) + " , do_doc_no = " + p.Add(tbDoDocNo.Text));
+            sql.Append(" , stone_desc = " + p.Add(tbStoneDesc.Text));
+            sql.Append(" WHERE วันที่ = " + p.Add(dtDate.Value.ToString("yyyy-MM-dd")) + " AND weight_id = " + p.Add(tbId.Text) + " ; ");
 
             pgCommand.CommandText = sql.ToString();
+            p.Bind(pgCommand);
 
             try
             {
@@ -2459,6 +2490,7 @@ namespace SerialPortListener
         private void saveAction()
         {
             Boolean isSuccess = false;
+            SqlParams p = new SqlParams();
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
             StringBuilder sql = new StringBuilder();
@@ -2466,15 +2498,16 @@ namespace SerialPortListener
             sql.Append(" do_id, do_doc_no,");
             sql.Append(" oil_content, site_id, stone_type_id, mill_id, car_team_id, is_s, stone_desc)");
 
-            sql.Append("VALUES ('" + dtDate.Value.ToString("yyyy-MM-dd") + "','" + tbDocNum.Text + "','" + tbCarLicense.Text.TrimEnd() + "','" + tbCarCity.Text + "','" + tbDriverName.Text + "','" + tbCustomerName.Text + "','" + kgToTon(tbWeightIn));
-            sql.Append("','" + kgToTon(tbWeightOut) + "','" + kgToTon(tbWeightTotal) + "','" + tbRefNum.Text + "','" + cbbMill.Text + "','" + cbbStoneType.Text + "','" + getPayRadioValue() + "','" + tbScaleId.Text);
-            sql.Append("','" + tbScoopId.Text + "','" + numberFormat(tbPricePerTon.Text, 1) + "','" + numberFormat(tbAmount.Text, 1) + "','" + tbShipCost.Text + "','" + dtWeightInDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightInTime.Text + "','" + dtWeightOutDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightOutTime.Text);
-            sql.Append("','" + tbCustomerId.Text + "','" + tbScaleName.Text + "','" + tbScoopName.Text + "','" + numberFormat(tbVat.Text, 1) + "','" + tbApproveId.Text + "','" + tbApproveName.Text + "','" + numberFormat(tbQ.Text, 1) + "','" + getVatRadioValue() + "','" + numberFormat(tbAmountVat.Text, 1));
-            sql.Append("','" + cbbStoneColor.Text + "','" + cbbSite.Text + "','" + cbbCarTeam.Text + "','" + getCleanRadioValue() + "','" + cbbTransport.Text + "','" + tbNote.Text + "','" + findcarryTypeByTransport() + "', (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) , (SELECT code FROM base_weight_station WHERE base_weight_station_id = 1 )");
-            sql.Append(" , " + CheckText(tbDoId.Text) + " ,'" + tbDoDocNo.Text + "'");
-            sql.Append(" , '" + numberFormat(tbOilContent.Text, 1) + "','" + getComboboxId(cbbSite) + "','" + getComboboxId(cbbStoneType) + "','" + getComboboxId(cbbMill) + "','" + getComboboxId(cbbCarTeam) + "','" + cbS.Checked + "','" + tbStoneDesc.Text + "' )");
+            sql.Append("VALUES (" + p.Add(dtDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(tbDocNum.Text) + "," + p.Add(tbCarLicense.Text.TrimEnd()) + "," + p.Add(tbCarCity.Text) + "," + p.Add(tbDriverName.Text) + "," + p.Add(tbCustomerName.Text) + "," + p.Add(kgToTon(tbWeightIn)));
+            sql.Append("," + p.Add(kgToTon(tbWeightOut)) + "," + p.Add(kgToTon(tbWeightTotal)) + "," + p.Add(tbRefNum.Text) + "," + p.Add(cbbMill.Text) + "," + p.Add(cbbStoneType.Text) + "," + p.Add(getPayRadioValue()) + "," + p.Add(tbScaleId.Text));
+            sql.Append("," + p.Add(tbScoopId.Text) + "," + p.Add(numberFormat(tbPricePerTon.Text, 1)) + "," + p.Add(numberFormat(tbAmount.Text, 1)) + "," + p.Add(tbShipCost.Text) + "," + p.Add(dtWeightInDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightInTime.Text) + "," + p.Add(dtWeightOutDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightOutTime.Text));
+            sql.Append("," + p.Add(tbCustomerId.Text) + "," + p.Add(tbScaleName.Text) + "," + p.Add(tbScoopName.Text) + "," + p.Add(numberFormat(tbVat.Text, 1)) + "," + p.Add(tbApproveId.Text) + "," + p.Add(tbApproveName.Text) + "," + p.Add(numberFormat(tbQ.Text, 1)) + "," + p.Add(getVatRadioValue()) + "," + p.Add(numberFormat(tbAmountVat.Text, 1)));
+            sql.Append("," + p.Add(cbbStoneColor.Text) + "," + p.Add(cbbSite.Text) + "," + p.Add(cbbCarTeam.Text) + "," + p.Add(getCleanRadioValue()) + "," + p.Add(cbbTransport.Text) + "," + p.Add(tbNote.Text) + "," + p.Add(findcarryTypeByTransport()) + ", (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) , (SELECT code FROM base_weight_station WHERE base_weight_station_id = 1 )");
+            sql.Append(" , " + p.AddOrNull(tbDoId.Text) + " ," + p.Add(tbDoDocNo.Text));
+            sql.Append(" , " + p.Add(numberFormat(tbOilContent.Text, 1)) + "," + p.Add(getComboboxId(cbbSite)) + "," + p.Add(getComboboxId(cbbStoneType)) + "," + p.Add(getComboboxId(cbbMill)) + "," + p.Add(getComboboxId(cbbCarTeam)) + "," + p.Add(cbS.Checked.ToString()) + "," + p.Add(tbStoneDesc.Text) + " )");
 
             pgCommand.CommandText = sql.ToString();
+            p.Bind(pgCommand);
             try
             {
                 dl.connect();
@@ -2498,15 +2531,17 @@ namespace SerialPortListener
         private void saveWeightHistory()
         {
 
+            SqlParams p = new SqlParams();
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
             pgCommand.CommandText = "INSERT INTO weight_log (weight_id, วันที่, เลขที่เอกสาร, ทะเบียนรถ, จังหวัด, คนขับ, ลูกค้า, น้ำหนักรถ, น้ำหนักรวม, น้ำหนักสินค้า , เลขที่ใบตัก, โรงโม่, ชนิดหิน, จ่ายเงิน, รหัสผู้ชั่ง, รหัสผู้ตัก, ราคาตัน, จำนวณเงิน, ค่าขนส่ง, วันที่ชั่งเข้า, เวลาชั่งเข้า, วันที่ชั่งออก, เวลาชั่งออก, รหัสลูกค้า, ชื่อผู้ชั่ง, ชื่อผู้ตัก, vat, รหัสผู้อนุมัติจ่าย, ชื่อผู้อนุมัติจ่าย, คิว, ชนิดvat, จำนวนเงินสุทธิ, ประเภทหิน, หน้างาน, ทีม, ล้าง, ขนส่ง, หมายเหตุ, carry_type_name, base_weight_station_name, oil_content, site_id, stone_type_id, mill_id, car_team_id, is_s, do_id, do_doc_no, stone_desc)" +
-                                     "VALUES ('" + tbId.Text + "','" + dtDate.Value.ToString("yyyy-MM-dd") + "','" + tbDocNum.Text + "','" + tbCarLicense.Text.TrimEnd() + "','" + tbCarCity.Text + "','" + tbDriverName.Text + "','" + tbCustomerName.Text + "','" + kgToTon(tbWeightIn) + "'" + ",'"
-                                     + kgToTon(tbWeightOut) + "','" + kgToTon(tbWeightTotal) + "','" + tbRefNum.Text + "','" + cbbMill.Text + "','" + cbbStoneType.Text + "','" + getPayRadioValue() + "','" + tbScaleId.Text + "','"
-                                     + tbScoopId.Text + "','" + numberFormat(tbPricePerTon.Text, 1) + "','" + numberFormat(tbAmount.Text, 1) + "','" + tbShipCost.Text + "','" + dtWeightInDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightInTime.Text + "','" + dtWeightOutDate.Value.ToString("yyyy-MM-dd") + "','" + dtWeightOutTime.Text + "','"
-                                     + tbCustomerId.Text + "','" + tbScaleName.Text + "','" + tbScoopName.Text + "','" + numberFormat(tbVat.Text, 1) + "','" + tbApproveId.Text + "','" + tbApproveName.Text + "','" + numberFormat(tbQ.Text, 1) + "','" + getVatRadioValue() + "','" + numberFormat(tbAmountVat.Text, 1) + "','"
-                                     + cbbStoneColor.Text + "','" + cbbSite.Text + "','" + cbbCarTeam.Text + "','" + getCleanRadioValue() + "','" + cbbTransport.Text + "','" + tbNote.Text + "','" + findcarryTypeByTransport() + "', (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) ,'"
-                                     + numberFormat(tbOilContent.Text, 1) + "','" + getComboboxId(cbbSite) + "','" + getComboboxId(cbbStoneType) + "','" + getComboboxId(cbbMill) + "','" + getComboboxId(cbbCarTeam) + "','" + cbS.Checked + "', " + CheckText(tbDoId.Text) + " ,'" + tbDoDocNo.Text + "','" + tbStoneDesc.Text + "')";
+                                     "VALUES (" + p.Add(tbId.Text) + "," + p.Add(dtDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(tbDocNum.Text) + "," + p.Add(tbCarLicense.Text.TrimEnd()) + "," + p.Add(tbCarCity.Text) + "," + p.Add(tbDriverName.Text) + "," + p.Add(tbCustomerName.Text) + "," + p.Add(kgToTon(tbWeightIn)) + ","
+                                     + p.Add(kgToTon(tbWeightOut)) + "," + p.Add(kgToTon(tbWeightTotal)) + "," + p.Add(tbRefNum.Text) + "," + p.Add(cbbMill.Text) + "," + p.Add(cbbStoneType.Text) + "," + p.Add(getPayRadioValue()) + "," + p.Add(tbScaleId.Text) + ","
+                                     + p.Add(tbScoopId.Text) + "," + p.Add(numberFormat(tbPricePerTon.Text, 1)) + "," + p.Add(numberFormat(tbAmount.Text, 1)) + "," + p.Add(tbShipCost.Text) + "," + p.Add(dtWeightInDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightInTime.Text) + "," + p.Add(dtWeightOutDate.Value.ToString("yyyy-MM-dd")) + "," + p.Add(dtWeightOutTime.Text) + ","
+                                     + p.Add(tbCustomerId.Text) + "," + p.Add(tbScaleName.Text) + "," + p.Add(tbScoopName.Text) + "," + p.Add(numberFormat(tbVat.Text, 1)) + "," + p.Add(tbApproveId.Text) + "," + p.Add(tbApproveName.Text) + "," + p.Add(numberFormat(tbQ.Text, 1)) + "," + p.Add(getVatRadioValue()) + "," + p.Add(numberFormat(tbAmountVat.Text, 1)) + ","
+                                     + p.Add(cbbStoneColor.Text) + "," + p.Add(cbbSite.Text) + "," + p.Add(cbbCarTeam.Text) + "," + p.Add(getCleanRadioValue()) + "," + p.Add(cbbTransport.Text) + "," + p.Add(tbNote.Text) + "," + p.Add(findcarryTypeByTransport()) + ", (SELECT base_weight_station_name FROM base_weight_station WHERE base_weight_station_id = 1 ) ,"
+                                     + p.Add(numberFormat(tbOilContent.Text, 1)) + "," + p.Add(getComboboxId(cbbSite)) + "," + p.Add(getComboboxId(cbbStoneType)) + "," + p.Add(getComboboxId(cbbMill)) + "," + p.Add(getComboboxId(cbbCarTeam)) + "," + p.Add(cbS.Checked.ToString()) + ", " + p.AddOrNull(tbDoId.Text) + " ," + p.Add(tbDoDocNo.Text) + "," + p.Add(tbStoneDesc.Text) + ")";
+            p.Bind(pgCommand);
             try
             {
                 dl.connect();
@@ -2525,7 +2560,9 @@ namespace SerialPortListener
         {
             //sql get weight id
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT weight_id FROM public.weight WHERE เลขที่เอกสาร = '" + tbDocNum.Text + "' AND วันที่ = '" + dtDate.Value.ToString("yyyy-MM-dd") + "' ";
+            pgCommand.CommandText = "SELECT weight_id FROM public.weight WHERE เลขที่เอกสาร = ? AND วันที่ = ? ";
+            pgCommand.Parameters.AddWithValue("", tbDocNum.Text);
+            pgCommand.Parameters.AddWithValue("", dtDate.Value.ToString("yyyy-MM-dd"));
             try
             {
                 dl.connect();
@@ -2545,21 +2582,23 @@ namespace SerialPortListener
 
         private void updateAction()
         {
+            SqlParams p = new SqlParams();
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
             StringBuilder sql = new StringBuilder();
-            sql.Append("UPDATE weight SET ทะเบียนรถ = '" + tbCarLicense.Text.TrimEnd() + "' , จังหวัด = '" + tbCarCity.Text + "' , คนขับ = '" + tbDriverName.Text + "', ลูกค้า = '" + tbCustomerName.Text + "' , น้ำหนักรถ = '" + kgToTon(tbWeightIn) + "' , น้ำหนักรวม = '" + kgToTon(tbWeightOut));
-            sql.Append("' , น้ำหนักสินค้า = '" + kgToTon(tbWeightTotal) + "' , เลขที่ใบตัก = '" + tbRefNum.Text + "' , โรงโม่ = '" + cbbMill.Text + "' , ชนิดหิน = '" + cbbStoneType.Text + "' , จ่ายเงิน = '" + getPayRadioValue() + "' , รหัสผู้ชั่ง = '" + tbScaleId.Text);
-            sql.Append("' , รหัสผู้ตัก = '" + tbScoopId.Text + "' , ราคาตัน = '" + numberFormat(tbPricePerTon.Text, 1) + "' , จำนวณเงิน = '" + numberFormat(tbAmount.Text, 1) + "' , ค่าขนส่ง = '" + tbShipCost.Text + "' , วันที่ชั่งเข้า = '" + dtWeightInDate.Value.ToString("yyyy-MM-dd") + "' , เวลาชั่งเข้า = '" + dtWeightInTime.Text);
-            sql.Append("' , วันที่ชั่งออก = '" + dtWeightOutDate.Value.ToString("yyyy-MM-dd") + "' , เวลาชั่งออก = '" + dtWeightOutTime.Text + "'  , รหัสลูกค้า = '" + tbCustomerId.Text + "'  , ชื่อผู้ชั่ง = '" + tbScaleName.Text + "' , ชื่อผู้ตัก = '" + tbScoopName.Text + "' , vat = '" + numberFormat(tbVat.Text, 1));
-            sql.Append("' , รหัสผู้อนุมัติจ่าย = '" + tbApproveId.Text + "' , ชื่อผู้อนุมัติจ่าย = '" + tbApproveName.Text + "' , คิว = '" + numberFormat(tbQ.Text, 1) + "' , ชนิดvat = '" + getVatRadioValue() + "' , จำนวนเงินสุทธิ = '" + numberFormat(tbAmountVat.Text, 1) + "' , ประเภทหิน = '" + cbbStoneColor.Text);
-            sql.Append("' , หน้างาน = '" + cbbSite.Text + "' , ทีม = '" + cbbCarTeam.Text + "' , ล้าง = '" + getCleanRadioValue() + "' , ขนส่ง = '" + cbbTransport.Text + "' , carry_type_name = '" + findcarryTypeByTransport() + "' , หมายเหตุ = '" + tbNote.Text + "' , oil_content = '" + numberFormat(tbOilContent.Text, 1));
-            sql.Append("' , site_id = '" + getComboboxSiteUpdate() + "' , stone_type_id = '" + getComboboxStoneTypeUpdate() + "' , mill_id = '" + getComboboxMillUpdate() + "' , car_team_id = '" + getComboboxCarTeamUpdate() + "' , is_s = '" + cbS.Checked);
-            sql.Append("' , do_id = " + CheckText(tbDoId.Text) + " , do_doc_no = '" + tbDoDocNo.Text + "'");
-            sql.Append(" , stone_desc = '" + tbStoneDesc.Text + "'");
-            sql.Append(" WHERE วันที่ = '" + dtDate.Value.ToString("yyyy-MM-dd") + "' AND weight_id = " + tbId.Text + " ; ");
+            sql.Append("UPDATE weight SET ทะเบียนรถ = " + p.Add(tbCarLicense.Text.TrimEnd()) + " , จังหวัด = " + p.Add(tbCarCity.Text) + " , คนขับ = " + p.Add(tbDriverName.Text) + ", ลูกค้า = " + p.Add(tbCustomerName.Text) + " , น้ำหนักรถ = " + p.Add(kgToTon(tbWeightIn)) + " , น้ำหนักรวม = " + p.Add(kgToTon(tbWeightOut)));
+            sql.Append(" , น้ำหนักสินค้า = " + p.Add(kgToTon(tbWeightTotal)) + " , เลขที่ใบตัก = " + p.Add(tbRefNum.Text) + " , โรงโม่ = " + p.Add(cbbMill.Text) + " , ชนิดหิน = " + p.Add(cbbStoneType.Text) + " , จ่ายเงิน = " + p.Add(getPayRadioValue()) + " , รหัสผู้ชั่ง = " + p.Add(tbScaleId.Text));
+            sql.Append(" , รหัสผู้ตัก = " + p.Add(tbScoopId.Text) + " , ราคาตัน = " + p.Add(numberFormat(tbPricePerTon.Text, 1)) + " , จำนวณเงิน = " + p.Add(numberFormat(tbAmount.Text, 1)) + " , ค่าขนส่ง = " + p.Add(tbShipCost.Text) + " , วันที่ชั่งเข้า = " + p.Add(dtWeightInDate.Value.ToString("yyyy-MM-dd")) + " , เวลาชั่งเข้า = " + p.Add(dtWeightInTime.Text));
+            sql.Append(" , วันที่ชั่งออก = " + p.Add(dtWeightOutDate.Value.ToString("yyyy-MM-dd")) + " , เวลาชั่งออก = " + p.Add(dtWeightOutTime.Text) + "  , รหัสลูกค้า = " + p.Add(tbCustomerId.Text) + "  , ชื่อผู้ชั่ง = " + p.Add(tbScaleName.Text) + " , ชื่อผู้ตัก = " + p.Add(tbScoopName.Text) + " , vat = " + p.Add(numberFormat(tbVat.Text, 1)));
+            sql.Append(" , รหัสผู้อนุมัติจ่าย = " + p.Add(tbApproveId.Text) + " , ชื่อผู้อนุมัติจ่าย = " + p.Add(tbApproveName.Text) + " , คิว = " + p.Add(numberFormat(tbQ.Text, 1)) + " , ชนิดvat = " + p.Add(getVatRadioValue()) + " , จำนวนเงินสุทธิ = " + p.Add(numberFormat(tbAmountVat.Text, 1)) + " , ประเภทหิน = " + p.Add(cbbStoneColor.Text));
+            sql.Append(" , หน้างาน = " + p.Add(cbbSite.Text) + " , ทีม = " + p.Add(cbbCarTeam.Text) + " , ล้าง = " + p.Add(getCleanRadioValue()) + " , ขนส่ง = " + p.Add(cbbTransport.Text) + " , carry_type_name = " + p.Add(findcarryTypeByTransport()) + " , หมายเหตุ = " + p.Add(tbNote.Text) + " , oil_content = " + p.Add(numberFormat(tbOilContent.Text, 1)));
+            sql.Append(" , site_id = " + p.Add(getComboboxSiteUpdate()) + " , stone_type_id = " + p.Add(getComboboxStoneTypeUpdate()) + " , mill_id = " + p.Add(getComboboxMillUpdate()) + " , car_team_id = " + p.Add(getComboboxCarTeamUpdate()) + " , is_s = " + p.Add(cbS.Checked.ToString()));
+            sql.Append(" , do_id = " + p.AddOrNull(tbDoId.Text) + " , do_doc_no = " + p.Add(tbDoDocNo.Text));
+            sql.Append(" , stone_desc = " + p.Add(tbStoneDesc.Text));
+            sql.Append(" WHERE วันที่ = " + p.Add(dtDate.Value.ToString("yyyy-MM-dd")) + " AND weight_id = " + p.Add(tbId.Text) + " ; ");
 
             pgCommand.CommandText = sql.ToString();
+            p.Bind(pgCommand);
 
             try
             {
@@ -2908,13 +2947,17 @@ namespace SerialPortListener
                     string status = "";
                     double qty = 0;
                     string credit_type = "";
+                    // ใบที่ดึงมาก่อนอัปเดตไม่มีข้อมูลใบสั่งขาย : ส่งค่าว่าง Django จะคงการผูกเดิมไว้
+                    string sale_no = "", sale_item_id = "";
+                    decimal? sale_qty = null;
+                    string product_code = "", product_name = "", customer_code = "", customer_name = "";
 
-                    // ต้องมีคอลัมน์ credit_type ก่อน SELECT ไม่งั้น query error แล้วค่าอื่นหายหมด
+                    // ต้องมีคอลัมน์ credit_type / sale_* ก่อน SELECT ไม่งั้น query error แล้วค่าอื่นหายหมด
                     DeliveryOrderMine.EnsureCompCodeColumn(dl);
 
                     using (OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand())
                     {
-                        pgCommand.CommandText = "SELECT doc_no, delivery_date, unit_name, car_company, car_customer, status, qty, credit_type FROM delivery_order where do_id = ?";
+                        pgCommand.CommandText = "SELECT doc_no, delivery_date, unit_name, car_company, car_customer, status, qty, credit_type, sale_no, sale_item_id, sale_qty, product_code, product_name, customer_code, customer_name FROM delivery_order where do_id = ?";
                         pgCommand.Parameters.AddWithValue("?", do_id);
                         try
                         {
@@ -2933,6 +2976,14 @@ namespace SerialPortListener
                                     status = reader["status"] != DBNull.Value ? reader["status"].ToString() : "";
                                     double.TryParse(reader["qty"] != DBNull.Value ? reader["qty"].ToString() : "0", out qty);
                                     credit_type = reader["credit_type"] != DBNull.Value ? reader["credit_type"].ToString().Trim() : "";
+                                    // DBNull.ToString() = ""
+                                    sale_no = reader["sale_no"].ToString();
+                                    sale_item_id = reader["sale_item_id"].ToString();
+                                    sale_qty = reader["sale_qty"] != DBNull.Value ? Convert.ToDecimal(reader["sale_qty"]) : (decimal?)null;
+                                    product_code = reader["product_code"].ToString();
+                                    product_name = reader["product_name"].ToString();
+                                    customer_code = reader["customer_code"].ToString();
+                                    customer_name = reader["customer_name"].ToString();
                                 }
                             }
                         }
@@ -2994,7 +3045,16 @@ namespace SerialPortListener
                         qty = qty,
 
                         // k2m creditType ("cash" = เงินสด, "credit-day" = เงินเชื่อ) ให้ web app ติ๊ก "จ่าย" ได้ระหว่างวัน
-                        credit_type = credit_type
+                        credit_type = credit_type,
+
+                        // ให้ web app สร้าง/ผูก item ของใบสั่งขาย ได้ระหว่างวัน
+                        sale_no = sale_no,
+                        sale_item_id = sale_item_id,
+                        sale_qty = sale_qty,
+                        product_code = product_code,
+                        product_name = product_name,
+                        customer_code = customer_code,
+                        customer_name = customer_name
                     };
 
                     string apiJson =
@@ -3159,6 +3219,20 @@ namespace SerialPortListener
 
             MessageBox.Show(
                 "กำลังบันทึกข้อมูลรายการชั่ง กรุณารอสักครู่",
+                "แจ้งเตือน",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning
+            );
+            return true;
+        }
+
+        private bool blockWhileBackingUp()
+        {
+            if (!ucSetting.IsBackingUp)
+                return false;
+
+            MessageBox.Show(
+                "กำลังสำรองข้อมูล กรุณารอสักครู่",
                 "แจ้งเตือน",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Warning
@@ -3439,7 +3513,9 @@ namespace SerialPortListener
             {
 
                 //sql update
-                pgCommand.CommandText = "UPDATE public.seq_doc_num SET run_number = '" + tbDocNum.Text + "' where run_year = '" + todayYear + "'";
+                pgCommand.CommandText = "UPDATE public.seq_doc_num SET run_number = ? where run_year = ?";
+                pgCommand.Parameters.AddWithValue("", tbDocNum.Text);
+                pgCommand.Parameters.AddWithValue("", todayYear ?? "");
                 OdbcDataReader reader = pgCommand.ExecuteReader();
                 isSuccess = true;
 
@@ -3623,35 +3699,38 @@ namespace SerialPortListener
         }
 
         /* autoComplete Setting */
-        private void autoCompleteSettingCompany(TextBox tb, string field, string tableName)
+        private readonly List<string> scoopChoices = new List<string>(); // "รหัส : ชื่อ" ผู้ตักของบริษัท
+
+        private void fillScoopChoices()
         {
-            tb.AutoCompleteMode = AutoCompleteMode.Suggest;
-            tb.AutoCompleteSource = AutoCompleteSource.CustomSource;
-            AutoCompleteStringCollection coll = new AutoCompleteStringCollection();
+            scoopChoices.Clear();
 
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT * FROM public." + tableName + " where company = '" + Company.Code + "' ";
+            pgCommand.CommandText = "SELECT รหัสผู้ตัก, ชื่อผู้ตัก FROM public.base_scoop where company = '" + Company.Code + "' ORDER BY รหัสผู้ตัก";
             try
             {
                 dl.connect();
                 OdbcDataReader reader = pgCommand.ExecuteReader();
                 while (reader.Read())
                 {
-                    string rdStr = reader[field].ToString().Trim();
-                    if (!string.IsNullOrEmpty(rdStr))
-                    {
-                        coll.Add(rdStr);
-                    }
+                    string id = reader["รหัสผู้ตัก"].ToString().Trim();
+                    if (id != "")
+                        scoopChoices.Add(id + " : " + reader["ชื่อผู้ตัก"].ToString().Trim());
                 }
             }
             catch (Exception)
             {
             }
-            tb.AutoCompleteCustomSource = coll;
             dl.close();
         }
 
+        private void pickScoop(string choice)
+        {
+            int colon = choice.IndexOf(" : ");
+            tbScoopId.Text = choice.Substring(0, colon);
+            tbScoopName.Text = choice.Substring(colon + 3);
+        }
 
         /* autoComplete Setting Weight Type*/
         private void autoCompleteSettingWeightType(TextBox tb, string field, string tableName)
@@ -3759,7 +3838,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.base_customer where ชื่อลูกค้า = '" + cbbCustomerName.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.base_customer where ชื่อลูกค้า = ? ";
+                pgCommand.Parameters.AddWithValue("", cbbCustomerName.Text);
                 try
                 {
                     dl.connect();
@@ -3796,7 +3876,9 @@ namespace SerialPortListener
             Boolean isWrong = false;
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT " + field + " FROM public." + table + " where " + field + " = '" + tb.Text + "' AND " + fieldSecond + " = '" + tbsecond.Text + "' ";
+            pgCommand.CommandText = "SELECT " + field + " FROM public." + table + " where " + field + " = ? AND " + fieldSecond + " = ? ";
+            pgCommand.Parameters.AddWithValue("", tb.Text);
+            pgCommand.Parameters.AddWithValue("", tbsecond.Text);
             try
             {
                 dl.connect();
@@ -3834,7 +3916,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.base_customer where รหัสลูกค้า = '" + tbCustomerId.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.base_customer where รหัสลูกค้า = ? ";
+                pgCommand.Parameters.AddWithValue("", tbCustomerId.Text);
                 try
                 {
                     dl.connect();
@@ -3873,7 +3956,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.users where username = '" + tbScaleId.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.users where username = ? ";
+                pgCommand.Parameters.AddWithValue("", tbScaleId.Text);
                 try
                 {
                     dl.connect();
@@ -3901,7 +3985,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.users where firstname = '" + tbScaleName.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.users where firstname = ? ";
+                pgCommand.Parameters.AddWithValue("", tbScaleName.Text);
                 try
                 {
                     dl.connect();
@@ -4151,7 +4236,8 @@ namespace SerialPortListener
             //sql
             string rdStr = " ";
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT " + field + " FROM public." + database + " where " + fieldCondition + " = '" + condition + "' ";
+            pgCommand.CommandText = "SELECT " + field + " FROM public." + database + " where " + fieldCondition + " = ? ";
+            pgCommand.Parameters.AddWithValue("", condition ?? "");
             try
             {
                 dl.connect();
@@ -4194,7 +4280,8 @@ namespace SerialPortListener
         {
             //sql
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT ค่าคำนวณคิว FROM public.base_stone_type where ชื่อหิน = '" + cbbStoneType.Text + "' ";
+            pgCommand.CommandText = "SELECT ค่าคำนวณคิว FROM public.base_stone_type where ชื่อหิน = ? ";
+            pgCommand.Parameters.AddWithValue("", cbbStoneType.Text);
             try
             {
                 dl.connect();
@@ -4329,7 +4416,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.base_approve where รหัสผู้อนุมัติจ่าย = '" + tbApproveId.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.base_approve where รหัสผู้อนุมัติจ่าย = ? ";
+                pgCommand.Parameters.AddWithValue("", tbApproveId.Text);
                 try
                 {
                     dl.connect();
@@ -4358,7 +4446,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.base_approve where ชื่อผู้อนุมัติจ่าย = '" + tbApproveName.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.base_approve where ชื่อผู้อนุมัติจ่าย = ? ";
+                pgCommand.Parameters.AddWithValue("", tbApproveName.Text);
                 try
                 {
                     dl.connect();
@@ -4433,9 +4522,27 @@ namespace SerialPortListener
             calculateWeight();
         }
 
+        // ค้นทีม/จังหวัด/ขนส่งของรถ หลังหยุดพิมพ์ทะเบียน : ค้นทุกครั้งที่กดแป้นทำให้ตัวอักษรขึ้นช้า
+        private System.Windows.Forms.Timer carLookupTimer;
+
         private void tbCarLicense_TextChanged(object sender, EventArgs e)
         {
-            fillCarTeamCombo();
+            if (!tbCarLicense.Modified)
+            {
+                // โปรแกรมใส่ค่าเอง (เปิดรายการเดิม / ล้างหน้าจอ) : โค้ดที่เรียกใส่ทีมต่อทันที จึงต้องค้นให้เสร็จก่อน
+                if (carLookupTimer != null)
+                    carLookupTimer.Stop();
+                fillCarTeamCombo();
+                return;
+            }
+
+            if (carLookupTimer == null)
+            {
+                carLookupTimer = new System.Windows.Forms.Timer(components) { Interval = 300 };
+                carLookupTimer.Tick += (s, args) => finishCarLookup();
+            }
+            carLookupTimer.Stop();
+            carLookupTimer.Start();
 
             /*
             if (tbCarLicense != null && tbCarLicense.Text != "")
@@ -4443,7 +4550,8 @@ namespace SerialPortListener
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
                 //pgCommand.CommandText = "SELECT รหัสทีม FROM public.base_car where ชื่อรถร่วม = '" + tbCarLicense.Text + "' ";
-                pgCommand.CommandText = "SELECT base_car_team.ชื่อทีม FROM base_car INNER JOIN base_car_team ON base_car.รหัสทีม = base_car_team.รหัสทีม WHERE base_car.ชื่อรถร่วม = '" + tbCarLicense.Text + "' ";
+                pgCommand.CommandText = "SELECT base_car_team.ชื่อทีม FROM base_car INNER JOIN base_car_team ON base_car.รหัสทีม = base_car_team.รหัสทีม WHERE base_car.ชื่อรถร่วม = ? ";
+                pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
                 try
                 {
                     collCarTeam.Clear();
@@ -4467,6 +4575,28 @@ namespace SerialPortListener
             }
             */
 
+        }
+
+        // ค้นที่ค้างอยู่ให้เสร็จ : เรียกเมื่อหยุดพิมพ์ ออกจากช่อง หรือก่อนบันทึก
+        private void finishCarLookup()
+        {
+            if (carLookupTimer == null || !carLookupTimer.Enabled)
+                return;
+            carLookupTimer.Stop();
+
+            bool connected = dl.connect(); // ใช้การเชื่อมต่อเดียวทั้งสองคำสั่ง
+            try
+            {
+                if (!connected)
+                    return;
+                if (!fillCarTeamCombo())
+                    cbbCarTeam.Text = ""; // ไม่ให้ทีมของรถคันก่อนค้าง
+                findLastCityAndTransport();
+            }
+            finally
+            {
+                dl.close();
+            }
         }
 
         private void tbCarTeam_Click(object sender, EventArgs e)
@@ -4938,7 +5068,8 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "select copy_num from weight_copy where weight_id = '" + tbId.Text + "' ORDER BY weight_copy_id DESC LIMIT 1";
+                pgCommand.CommandText = "select copy_num from weight_copy where weight_id = ? ORDER BY weight_copy_id DESC LIMIT 1";
+                pgCommand.Parameters.AddWithValue("", tbId.Text);
                 try
                 {
                     dl.connect();
@@ -5044,60 +5175,19 @@ namespace SerialPortListener
         /*4 search anywhere customer */
         private void cbbCustomerName_TextUpdate(object sender, EventArgs e)
         {
-            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerName, listNewCustomerName);
+            setSearchAnywhereToCombobox(cbbCustomerName, listOriginalCustomerName);
         }
 
         /*5 search anywhere customer */
-        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal, List<string> listNew)
+        private void setSearchAnywhereToCombobox(ComboBox cb, List<string> listOriginal)
         {
-
-
-            if (tbDoId.Text == "")
-            {
-                try
-                {
-                    //clear combobox
-                    cb.Items.Clear();
-                    //clear listNew
-                    listNew.Clear();
-
-                    foreach (var item in listOriginal)
-                    {
-                        // call ToLower() .. not case sensitive
-                        if (item.ToLower().Contains(cb.Text))
-                        {
-                            //add to ListNew
-                            listNew.Add(item);
-                        }
-                    }
-
-                    if (listNew.Count > 0)
-                    {
-                        cb.Items.AddRange(listNew.ToArray());
-                        cb.SelectionStart = cb.Text.Length;
-                        Cursor = Cursors.Default;
-                        // Automatically pop up drop-down
-                        cb.DroppedDown = true;
-                    }
-                    else
-                    {
-
-                        cb.Items.AddRange(listOriginal.ToArray());
-                        cb.DroppedDown = false;
-                    }
-
-
-                }
-                catch (Exception)
-                {
-                }
-
-            }
-
+            if (tbDoId.Text == "") // อ้างอิงใบส่งของ = ลูกค้าตามใบ
+                SearchCombo.Filter(cb, listOriginal);
         }
 
         private void cbbCustomerName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbCustomerName);
             checkResetWeight();
             customerNameTextChanged();
             fillSiteCombo();
@@ -5129,19 +5219,22 @@ namespace SerialPortListener
             dl.close();
         }
 
-        private void fillCarTeamCombo()
+        // คืน false เมื่อค้นสำเร็จแต่รถไม่มีทีม
+        private bool fillCarTeamCombo()
         {
+            bool noTeam = false;
 
             //ล้างก่อน
             cbbCarTeam.Items.Clear();
 
             //เพิ่ม combobox
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT base_car_team.รหัสทีม , base_car_team.ชื่อทีม FROM base_car INNER JOIN base_car_team ON base_car.รหัสทีม = base_car_team.รหัสทีม WHERE base_car.ชื่อรถร่วม = '" + tbCarLicense.Text + "' order by base_car_team.รหัสทีม";
+            pgCommand.CommandText = "SELECT base_car_team.รหัสทีม , base_car_team.ชื่อทีม FROM base_car INNER JOIN base_car_team ON base_car.รหัสทีม = base_car_team.รหัสทีม WHERE base_car.ชื่อรถร่วม = ? order by base_car_team.รหัสทีม";
+            pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
             try
             {
                 dl.connect();
-                OdbcDataReader reader = pgCommand.ExecuteReader();
+                using (OdbcDataReader reader = pgCommand.ExecuteReader())
                 while (reader.Read())
                 {
                     string id = reader["รหัสทีม"].ToString();
@@ -5150,6 +5243,7 @@ namespace SerialPortListener
                     cbbCarTeam.Items.Add(new ComboboxValue(id, des));
                     cbbCarTeam.SelectedIndex = 0;
                 }
+                noTeam = cbbCarTeam.Items.Count == 0;
             }
             catch (Exception)
             {
@@ -5157,6 +5251,7 @@ namespace SerialPortListener
             }
             dl.close();
             cbbCarTeam.Items.Add("");
+            return !noTeam;
         }
 
         private void cbbCustomerName_SelectedIndexChanged(object sender, EventArgs e)
@@ -5168,7 +5263,8 @@ namespace SerialPortListener
         {
             string carryTypeName = "";
             OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-            pgCommand.CommandText = "SELECT base_carry_type.base_carry_type_name FROM base_carry_type INNER JOIN base_transport ON base_carry_type.base_carry_type_id = base_transport.base_carry_type_id where base_transport_name = '" + cbbTransport.Text + "'";
+            pgCommand.CommandText = "SELECT base_carry_type.base_carry_type_name FROM base_carry_type INNER JOIN base_transport ON base_carry_type.base_carry_type_id = base_transport.base_carry_type_id where base_transport_name = ?";
+            pgCommand.Parameters.AddWithValue("", cbbTransport.Text);
             try
             {
                 dl.connect();
@@ -5329,79 +5425,46 @@ namespace SerialPortListener
 
         }
 
-        private void tbCarLicense_KeyUp(object sender, KeyEventArgs e)
+        private void tbCarLicense_Leave(object sender, EventArgs e)
         {
-            findLastCityByCarLicense();
-            findLastTransportByCarLicense();
+            finishCarLookup();
         }
 
-        private void findLastCityByCarLicense()
+        // จังหวัดและขนส่งจากรายการชั่งล่าสุดของรถคันนี้ ; ไม่เคยชั่ง = ว่าง
+        private void findLastCityAndTransport()
         {
-            if (tbCarLicense != null && tbCarLicense.Text != "")
+            string city = "";
+            string transport = "";
+            if (tbCarLicense.Text != "")
             {
-                //sql
-                OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                //pgCommand.CommandText = "SELECT รหัสทีม FROM public.base_car where ชื่อรถร่วม = '" + tbCarLicense.Text + "' ";
-                pgCommand.CommandText = "SELECT จังหวัด from weight where ทะเบียนรถ = '" + tbCarLicense.Text + "' order by weight_id  desc LIMIT 1 ";
                 try
                 {
-                    collCarTeam.Clear();
                     dl.connect();
-                    OdbcDataReader reader = pgCommand.ExecuteReader();
-                    while (reader.Read())
+                    using (OdbcCommand pgCommand = dl.sqlConn().CreateCommand())
                     {
-                        string rdStr = reader["จังหวัด"].ToString();
-                        tbCarCity.Text = rdStr;
-                    }
-                    //sql รีเซตค่าหากหาข้อมูลไม่เจอ
-                    if (!reader.HasRows)
-                    {
-                        tbCarCity.Text = "";
+                        pgCommand.CommandText = "SELECT จังหวัด, ขนส่ง from weight where ทะเบียนรถ = ? order by weight_id desc LIMIT 1";
+                        pgCommand.Parameters.AddWithValue("", tbCarLicense.Text);
+                        using (OdbcDataReader reader = pgCommand.ExecuteReader())
+                        {
+                            if (reader.Read())
+                            {
+                                city = reader["จังหวัด"].ToString();
+                                transport = reader["ขนส่ง"].ToString();
+                            }
+                        }
                     }
                 }
                 catch (Exception)
                 {
+                    return; // ค้นไม่ได้ : คงค่าเดิมไว้
                 }
-                dl.close();
-            }
-            else
-            {
-                tbCarCity.Text = "";
-            }
-        }
-
-        private void findLastTransportByCarLicense()
-        {
-            if (tbCarLicense != null && tbCarLicense.Text != "")
-            {
-                //sql
-                OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT ขนส่ง from weight where ทะเบียนรถ = '" + tbCarLicense.Text + "' order by weight_id  desc LIMIT 1 ";
-                try
+                finally
                 {
-                    collCarTeam.Clear();
-                    dl.connect();
-                    OdbcDataReader reader = pgCommand.ExecuteReader();
-                    while (reader.Read())
-                    {
-                        string rdStr = reader["ขนส่ง"].ToString();
-                        cbbTransport.Text = rdStr;
-                    }
-                    //sql รีเซตค่าหากหาข้อมูลไม่เจอ
-                    if (!reader.HasRows)
-                    {
-                        cbbTransport.Text = "";
-                    }
+                    dl.close();
                 }
-                catch (Exception)
-                {
-                }
-                dl.close();
             }
-            else
-            {
-                cbbTransport.Text = "";
-            }
+            tbCarCity.Text = city;
+            cbbTransport.Text = transport;
         }
 
         private void setDataCleanByCustomerAndStoneType()
@@ -5410,7 +5473,9 @@ namespace SerialPortListener
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT ล้าง from weight where รหัสลูกค้า = '" + tbCustomerId.Text + "' and ชนิดหิน = '" + cbbStoneType.Text + "' order by weight_id  desc LIMIT 1 ";
+                pgCommand.CommandText = "SELECT ล้าง from weight where รหัสลูกค้า = ? and ชนิดหิน = ? order by weight_id  desc LIMIT 1 ";
+                pgCommand.Parameters.AddWithValue("", tbCustomerId.Text);
+                pgCommand.Parameters.AddWithValue("", cbbStoneType.Text);
                 try
                 {
                     dl.connect();
@@ -5515,11 +5580,13 @@ namespace SerialPortListener
 
         private void tbScoopId_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(tbScoopId);
             LoadScoopById();
         }
 
         private void tbScoopName_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(tbScoopName);
             LoadScoopByName();
         }
 
@@ -5528,6 +5595,8 @@ namespace SerialPortListener
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true; // prevent beep
+                if (!SearchCombo.Choose(tbScoopId))
+                    return; // เจอหลายคน รอให้เลือกก่อน
                 LoadScoopById();
                 this.SelectNextControl((Control)sender, true, true, true, true);
             }
@@ -5538,6 +5607,8 @@ namespace SerialPortListener
             if (e.KeyCode == Keys.Enter)
             {
                 e.SuppressKeyPress = true; // prevent beep
+                if (!SearchCombo.Choose(tbScoopName))
+                    return; // เจอหลายคน รอให้เลือกก่อน
                 LoadScoopByName();
                 this.SelectNextControl((Control)sender, true, true, true, true);
             }
@@ -5551,8 +5622,7 @@ namespace SerialPortListener
                 await ucBackup.DownloadSettingAsync(this);
 
                 /* autoComplete ผู้ตัก */
-                autoCompleteSettingCompany(tbScoopId, "รหัสผู้ตัก", "base_scoop");
-                autoCompleteSettingCompany(tbScoopName, "ชื่อผู้ตัก", "base_scoop");
+                fillScoopChoices();
 
                 /* autoComplete โรงโม่ */
                 //autoCompleteSettingWeightType(tbMillId, "รหัสโรงโม่", "base_mill");
@@ -5640,13 +5710,21 @@ namespace SerialPortListener
             }
         }
 
+        // ชนิดหิน ต้นทาง ปลายทาง : ค้นได้จากทุกส่วนของชื่อ แบบเดียวกับช่องลูกค้า
+        private void cbbSearch_TextUpdate(object sender, EventArgs e)
+        {
+            SearchCombo.Filter((ComboBox)sender);
+        }
+
         private void cbbStoneType_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbStoneType);
             if (cbbStoneType != null && cbbStoneType.Text != "")
             {
                 //sql
                 OdbcCommand pgCommand = (OdbcCommand)dl.sqlConn().CreateCommand();
-                pgCommand.CommandText = "SELECT * FROM public.base_stone_type where inactive = false and ชื่อหิน = '" + cbbStoneType.Text + "' ";
+                pgCommand.CommandText = "SELECT * FROM public.base_stone_type where inactive = false and ชื่อหิน = ? ";
+                pgCommand.Parameters.AddWithValue("", cbbStoneType.Text);
                 try
                 {
                     dl.connect();
@@ -5667,6 +5745,7 @@ namespace SerialPortListener
 
         private void cbbMill_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbMill);
             if (cbbMill != null && cbbMill.Text != "")
             {
                 //sql
@@ -5692,6 +5771,7 @@ namespace SerialPortListener
 
         private void cbbSite_Leave(object sender, EventArgs e)
         {
+            SearchCombo.Finish(cbbSite);
             if (cbbSite != null && cbbSite.Text != "")
             {
                 //sql
@@ -6054,13 +6134,17 @@ namespace SerialPortListener
                                 customer_code, customer_name, customer_address,
                                 product_code, product_name, qty, unit_name,
                                 sale_name, note, status, site_id, site_name,
-                                comp_code, credit_type
+                                comp_code, credit_type,
+                                sale_no, sale_item_id, sale_qty
                             )
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             ON CONFLICT (doc_no) DO UPDATE SET
                                 status = EXCLUDED.status,
                                 comp_code = EXCLUDED.comp_code,
                                 credit_type      = COALESCE(NULLIF(EXCLUDED.credit_type, ''), delivery_order.credit_type),
+                                sale_no          = COALESCE(NULLIF(EXCLUDED.sale_no, ''), delivery_order.sale_no),
+                                sale_item_id     = COALESCE(NULLIF(EXCLUDED.sale_item_id, ''), delivery_order.sale_item_id),
+                                sale_qty         = COALESCE(EXCLUDED.sale_qty, delivery_order.sale_qty),
                                 -- DO อาจถูกสร้างก่อนจาก summary API (รายงานตามใบส่งสินค้า) ซึ่งข้อมูลไม่ครบ
                                 -- ให้เติม/แก้รายละเอียดจาก API ต้นทาง แต่ไม่ทับด้วยค่าว่าง และไม่แตะยอด *_rem / *_tot
                                 customer_code    = COALESCE(NULLIF(EXCLUDED.customer_code, ''), delivery_order.customer_code),
@@ -6150,6 +6234,11 @@ namespace SerialPortListener
                             cmd.Parameters.AddWithValue("", item.siteName ?? "");
                             cmd.Parameters.AddWithValue("", ownMine); // comp_code = k2m mine_code (ผ่านการกรองแล้วว่าเป็นเหมืองตัวเอง)
                             cmd.Parameters.AddWithValue("", (item.creditType ?? "").Trim()); // credit_type
+                            cmd.Parameters.AddWithValue("", (item.saleNo ?? "").Trim());
+                            cmd.Parameters.AddWithValue("", (item.saleItemId ?? "").Trim());
+                            decimal? saleQty = SaleOrderReportData.ParseSaleQty(item.saleQty);
+                            cmd.Parameters.Add("", OdbcType.Numeric).Value =
+                                saleQty.HasValue ? (object)saleQty.Value : DBNull.Value;
 
                             // param สำหรับ WHERE NOT EXISTS
 
